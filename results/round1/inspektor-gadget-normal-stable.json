@@ -1,0 +1,162 @@
+[
+ {
+  "scenario": "normal",
+  "intruder_blocked": true,
+  "unprotected_pods": [],
+  "requests": 178,
+  "failed": 0,
+  "tail_requests": 56,
+  "tail_failed": 0,
+  "drops": {},
+  "payment_used": {
+   "primary": 56
+  },
+  "first_errors": [],
+  "recovered": true
+ },
+ {
+  "scenario": "pod-crash",
+  "intruder_blocked": true,
+  "unprotected_pods": [],
+  "requests": 177,
+  "failed": 1,
+  "tail_requests": 56,
+  "tail_failed": 0,
+  "drops": {
+   "shop/frontend -> reserved:world:8080 (egress)": 16
+  },
+  "payment_used": {
+   "primary": 56
+  },
+  "first_errors": [],
+  "recovered": true
+ },
+ {
+  "scenario": "rollout",
+  "intruder_blocked": true,
+  "unprotected_pods": [],
+  "requests": 179,
+  "failed": 0,
+  "tail_requests": 57,
+  "tail_failed": 0,
+  "drops": {},
+  "payment_used": {
+   "primary": 57
+  },
+  "first_errors": [],
+  "recovered": true
+ },
+ {
+  "scenario": "payment-dr",
+  "intruder_blocked": true,
+  "unprotected_pods": [],
+  "requests": 178,
+  "failed": 177,
+  "tail_requests": 56,
+  "tail_failed": 56,
+  "drops": {
+   "shop/orders -> shop-dr/payments-dr:8080 (egress)": 3027,
+   "shop/orders -> reserved:world:8080 (egress)": 36
+  },
+  "payment_used": {
+   "FAIL: p": 56
+  },
+  "first_errors": [
+   "{\"status\": 503, \"payment\": \"FAIL: primary: Post \\\"http://payments:8080/charge\\\": dial tcp 10.102.131.131:8080: connect: operation not permitted; dr: Post \\\"http://payments-dr.shop-dr:8080/charge\\\": context deadline exceeded (Client.Timeout exceeded while awaiting headers)\"}"
+  ],
+  "recovered": false
+ },
+ {
+  "scenario": "redis-failover",
+  "healthy_before": true,
+  "intruder_blocked": true,
+  "unprotected_pods": [],
+  "requests": 356,
+  "failed": 15,
+  "tail_requests": 56,
+  "tail_failed": 0,
+  "drops": {},
+  "payment_used": {
+   "primary": 56
+  },
+  "first_errors": [],
+  "window_s": 90,
+  "last_error_at_s": 5.2,
+  "recovered": true,
+  "failover_happened": true,
+  "superseded_45s_measurement": {
+   "scenario": "redis-failover",
+   "intruder_blocked": true,
+   "unprotected_pods": [],
+   "requests": 178,
+   "failed": 110,
+   "tail_requests": 58,
+   "tail_failed": 0,
+   "drops": {
+    "shop/orders -> shop-dr/payments-dr:8080 (egress)": 10
+   },
+   "payment_used": {
+    "primary": 58
+   },
+   "first_errors": [],
+   "recovered": true,
+   "failover_happened": true
+  }
+ },
+ {
+  "scenario": "postgres-failover",
+  "healthy_before": true,
+  "intruder_blocked": true,
+  "unprotected_pods": [],
+  "requests": 356,
+  "failed": 79,
+  "tail_requests": 56,
+  "tail_failed": 0,
+  "drops": {},
+  "payment_used": {
+   "primary": 56
+  },
+  "first_errors": [],
+  "window_s": 90,
+  "last_error_at_s": 20.1,
+  "recovered": true,
+  "failover_happened": true,
+  "superseded_45s_measurement": {
+   "scenario": "postgres-failover",
+   "intruder_blocked": true,
+   "unprotected_pods": [],
+   "requests": 177,
+   "failed": 81,
+   "tail_requests": 57,
+   "tail_failed": 0,
+   "drops": {
+    "shop/orders-db-2 -> shop/orders-db-1:5432 (egress)": 2,
+    "shop/orders-db-2 -> reserved:world:5432 (egress)": 14
+   },
+   "payment_used": {
+    "primary": 57
+   },
+   "first_errors": [],
+   "recovered": true,
+   "failover_happened": true
+  }
+ },
+ {
+  "scenario": "nightly-backup",
+  "intruder_blocked": true,
+  "unprotected_pods": [],
+  "requests": 177,
+  "failed": 0,
+  "tail_requests": 57,
+  "tail_failed": 0,
+  "drops": {
+   "shop/orders-backup -> shop/orders-db-1:5432 (ingress)": 8
+  },
+  "payment_used": {
+   "primary": 57
+  },
+  "first_errors": [],
+  "recovered": false,
+  "job_log": "2026/12/17 10:41:53 BACKUP FAILED (database): failed to connect to `user=app database=app`:\n\t10.97.140.120:5432 (orders-db-rw.shop): dial error: timeout: context deadline exceeded\n\t10.97.140.120:5432 (orders-db-rw.shop): dial error: timeout: context deadline exceeded"
+ }
+]

@@ -1,0 +1,86 @@
+[
+ {
+  "scenario": "payment-dr",
+  "healthy_before": true,
+  "intruder_blocked": true,
+  "unprotected_pods": [],
+  "requests": 176,
+  "failed": 174,
+  "tail_requests": 56,
+  "tail_failed": 56,
+  "drops": {
+   "shop/orders -> shop-dr/payments-dr:8080 (egress)": 2949,
+   "shop/orders -> reserved:world:8080 (egress)": 36
+  },
+  "payment_used": {
+   "FAIL: p": 56
+  },
+  "first_errors": [
+   "{\"status\": 503, \"payment\": \"FAIL: primary: Post \\\"http://payments:8080/charge\\\": dial tcp 10.101.162.169:8080: connect: operation not permitted; dr: Post \\\"http://payments-dr.shop-dr:8080/charge\\\": context deadline exceeded (Client.Timeout exceeded while awaiting headers)\"}"
+  ],
+  "window_s": 45,
+  "last_error_at_s": 43.9,
+  "recovered": false
+ },
+ {
+  "scenario": "redis-failover",
+  "healthy_before": true,
+  "intruder_blocked": true,
+  "unprotected_pods": [],
+  "requests": 356,
+  "failed": 16,
+  "tail_requests": 56,
+  "tail_failed": 0,
+  "drops": {
+   "shop/orders -> shop-dr/payments-dr:8080 (egress)": 32
+  },
+  "payment_used": {
+   "primary": 56
+  },
+  "first_errors": [],
+  "window_s": 90,
+  "last_error_at_s": 5.2,
+  "recovered": true,
+  "failover_happened": true
+ },
+ {
+  "scenario": "postgres-failover",
+  "healthy_before": true,
+  "intruder_blocked": true,
+  "unprotected_pods": [],
+  "requests": 356,
+  "failed": 73,
+  "tail_requests": 56,
+  "tail_failed": 0,
+  "drops": {},
+  "payment_used": {
+   "primary": 56
+  },
+  "first_errors": [],
+  "window_s": 90,
+  "last_error_at_s": 18.5,
+  "recovered": true,
+  "failover_happened": true
+ },
+ {
+  "scenario": "nightly-backup",
+  "healthy_before": true,
+  "intruder_blocked": true,
+  "unprotected_pods": [],
+  "requests": 176,
+  "failed": 0,
+  "tail_requests": 56,
+  "tail_failed": 0,
+  "drops": {
+   "shop/orders-backup -> shop/orders-db-1:5432 (ingress)": 8
+  },
+  "payment_used": {
+   "primary": 56
+  },
+  "first_errors": [],
+  "window_s": 45,
+  "last_error_at_s": 0,
+  "recovered": false,
+  "job_log": "2026/12/17 13:41:36 BACKUP FAILED (database): failed to connect to `user=app database=app`:\n\t10.110.178.68:5432 (orders-db-rw.shop): dial error: timeout: context deadline exceeded\n\t10.110.178.68:5432 (orders-db-rw.shop): dial error: timeout: context deadline exceeded"
+ }
+]

@@ -1,0 +1,133 @@
+[
+ {
+  "scenario": "payment-dr",
+  "healthy_before": true,
+  "intruder_blocked": false,
+  "unprotected_pods": [
+   "backup-store-57b688c796-x7twq",
+   "frontend-69b8cf8bc7-6fj8p",
+   "orders-778858d7d-6mtsj",
+   "orders-778858d7d-ds8r8",
+   "orders-db-1",
+   "orders-db-2",
+   "payments-7648f86645-g6dbz",
+   "payments-dr-7fc8dbcc8d-8pf9n",
+   "redis-0",
+   "redis-1",
+   "redis-sentinel-7d59b4d78f-gfv6m",
+   "redis-sentinel-7d59b4d78f-j5crq",
+   "redis-sentinel-7d59b4d78f-n8lws"
+  ],
+  "requests": 176,
+  "failed": 0,
+  "tail_requests": 56,
+  "tail_failed": 0,
+  "drops": {},
+  "payment_used": {
+   "dr": 56
+  },
+  "first_errors": [],
+  "window_s": 45,
+  "last_error_at_s": 0,
+  "recovered": true
+ },
+ {
+  "scenario": "redis-failover",
+  "healthy_before": true,
+  "intruder_blocked": false,
+  "unprotected_pods": [
+   "backup-store-57b688c796-x7twq",
+   "frontend-69b8cf8bc7-6fj8p",
+   "orders-778858d7d-6mtsj",
+   "orders-778858d7d-ds8r8",
+   "orders-db-1",
+   "orders-db-2",
+   "payments-7648f86645-75ph7",
+   "payments-dr-7fc8dbcc8d-8pf9n",
+   "redis-0",
+   "redis-1",
+   "redis-sentinel-7d59b4d78f-gfv6m",
+   "redis-sentinel-7d59b4d78f-j5crq",
+   "redis-sentinel-7d59b4d78f-n8lws"
+  ],
+  "requests": 356,
+  "failed": 15,
+  "tail_requests": 56,
+  "tail_failed": 0,
+  "drops": {},
+  "payment_used": {
+   "primary": 56
+  },
+  "first_errors": [],
+  "window_s": 90,
+  "last_error_at_s": 5.0,
+  "recovered": true,
+  "failover_happened": true
+ },
+ {
+  "scenario": "postgres-failover",
+  "healthy_before": true,
+  "intruder_blocked": false,
+  "unprotected_pods": [
+   "backup-store-57b688c796-x7twq",
+   "frontend-69b8cf8bc7-6fj8p",
+   "orders-778858d7d-6mtsj",
+   "orders-778858d7d-ds8r8",
+   "orders-db-1",
+   "orders-db-2",
+   "payments-7648f86645-75ph7",
+   "payments-dr-7fc8dbcc8d-8pf9n",
+   "redis-0",
+   "redis-1",
+   "redis-sentinel-7d59b4d78f-gfv6m",
+   "redis-sentinel-7d59b4d78f-j5crq",
+   "redis-sentinel-7d59b4d78f-n8lws"
+  ],
+  "requests": 356,
+  "failed": 13,
+  "tail_requests": 56,
+  "tail_failed": 0,
+  "drops": {},
+  "payment_used": {
+   "primary": 56
+  },
+  "first_errors": [],
+  "window_s": 90,
+  "last_error_at_s": 3.7,
+  "recovered": true,
+  "failover_happened": true
+ },
+ {
+  "scenario": "nightly-backup",
+  "healthy_before": true,
+  "intruder_blocked": false,
+  "unprotected_pods": [
+   "backup-store-57b688c796-x7twq",
+   "frontend-69b8cf8bc7-6fj8p",
+   "orders-778858d7d-6mtsj",
+   "orders-778858d7d-ds8r8",
+   "orders-db-1",
+   "orders-db-2",
+   "payments-7648f86645-75ph7",
+   "payments-dr-7fc8dbcc8d-8pf9n",
+   "redis-0",
+   "redis-1",
+   "redis-sentinel-7d59b4d78f-gfv6m",
+   "redis-sentinel-7d59b4d78f-j5crq",
+   "redis-sentinel-7d59b4d78f-n8lws"
+  ],
+  "requests": 176,
+  "failed": 0,
+  "tail_requests": 56,
+  "tail_failed": 0,
+  "drops": {},
+  "payment_used": {
+   "primary": 56
+  },
+  "first_errors": [],
+  "window_s": 45,
+  "last_error_at_s": 0,
+  "recovered": true,
+  "job_log": "2026/12/17 13:59:41 dumped 131342 bytes\n2026/12/17 13:59:41 BACKUP OK orders-20261217T135941.copy"
+ }
+]

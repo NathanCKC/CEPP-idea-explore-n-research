@@ -1,0 +1,23 @@
+# Applied together with EVERY generated policy set, for both tools, so that tool
+# gaps unrelated to failover are not counted as failover results:
+#
+# - egress to the Kubernetes API server: neither generator writes a usable rule
+#   (Inspektor Gadget documents that it skips host-network peers).
+# - ingress from the CloudNativePG operator on 8000: the operator polls every
+#   instance in NORMAL operation. Inspektor Gadget learned it, kguardian did not.
+#   Without it the operator cannot promote the standby (seen in round 1, kept in
+#   results/round1/kguardian-normal-*.json as superseded_45s_measurement).
+#
+# enableDefaultDeny=false makes this purely additive: it never blocks anything.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata: {name: platform-allow, namespace: shop}
+spec:
+  enableDefaultDeny: {egress: false, ingress: false}
+  endpointSelector: {matchLabels: {"cnpg.io/cluster": orders-db}}
+  egress:
+  - toEntities: [kube-apiserver, host, remote-node]
+  ingress:
+  - fromEndpoints:
+    - matchLabels: {"k8s:io.kubernetes.pod.namespace": cnpg-system, app.kubernetes.io/name: cloudnative-pg}
+    toPorts: [{ports: [{port: "8000", protocol: TCP}]}]

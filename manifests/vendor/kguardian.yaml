@@ -1,0 +1,2212 @@
+---
+# Source: kguardian/crds/auditclusternetworkpolicy.yaml
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: auditclusternetworkpolicies.kguardian.dev
+  labels:
+    app.kubernetes.io/name: kguardian
+    app.kubernetes.io/component: evaluator
+spec:
+  group: kguardian.dev
+  scope: Cluster
+  names:
+    kind: AuditClusterNetworkPolicy
+    listKind: AuditClusterNetworkPolicyList
+    plural: auditclusternetworkpolicies
+    singular: auditclusternetworkpolicy
+    shortNames:
+      - acnp
+    categories:
+      - kguardian
+      - networking
+  versions:
+    - name: v1alpha1
+      served: true
+      storage: true
+      subresources:
+        status: {}
+      additionalPrinterColumns:
+        - name: NS-Selector
+          type: string
+          jsonPath: .spec.namespaceSelector
+        - name: Pod-Selector
+          type: string
+          jsonPath: .spec.podSelector
+        - name: Would-Deny
+          type: integer
+          jsonPath: .status.evaluation.flowsWouldDeny
+        - name: Last-Evaluated
+          type: date
+          jsonPath: .status.evaluation.lastEvaluated
+        - name: Age
+          type: date
+          jsonPath: .metadata.creationTimestamp
+      schema:
+        openAPIV3Schema:
+          description: |
+            Cluster-scoped sibling of AuditNetworkPolicy. The
+            namespaceSelector restricts which namespaces the policy
+            applies to (nil or {} matches all). Within each matching
+            namespace the rest of the spec is evaluated exactly like a
+            namespaced AuditNetworkPolicy. Promote by re-applying the
+            spec under a per-namespace networking.k8s.io/v1
+            NetworkPolicy in each affected namespace.
+          type: object
+          required: [spec]
+          properties:
+            apiVersion: { type: string }
+            kind: { type: string }
+            metadata: { type: object }
+            spec:
+              type: object
+              required: [podSelector]
+              properties:
+                namespaceSelector:
+                  type: object
+                  x-kubernetes-preserve-unknown-fields: true
+                podSelector:
+                  type: object
+                  x-kubernetes-preserve-unknown-fields: true
+                policyTypes:
+                  type: array
+                  maxItems: 2
+                  x-kubernetes-list-type: set
+                  items:
+                    type: string
+                    enum: [Ingress, Egress]
+                ingress:
+                  type: array
+                  items:
+                    type: object
+                    x-kubernetes-preserve-unknown-fields: true
+                egress:
+                  type: array
+                  items:
+                    type: object
+                    x-kubernetes-preserve-unknown-fields: true
+            status:
+              type: object
+              properties:
+                observedGeneration:
+                  type: integer
+                  format: int64
+                evaluation:
+                  type: object
+                  properties:
+                    lastEvaluated:
+                      type: string
+                      format: date-time
+                    flowsEvaluated:
+                      type: integer
+                      format: int64
+                    flowsWouldDeny:
+                      type: integer
+                      format: int64
+                    topOffenders:
+                      type: array
+                      maxItems: 50
+                      items:
+                        type: object
+                        properties:
+                          srcPod: { type: string }
+                          dstPod: { type: string }
+                          dstPort: { type: integer, format: int32 }
+                          protocol: { type: string }
+                          direction: { type: string }
+                          count: { type: integer, format: int64 }
+
+---
+# Source: kguardian/crds/auditnetworkpolicy.yaml
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: auditnetworkpolicies.kguardian.dev
+  labels:
+    app.kubernetes.io/name: kguardian
+    app.kubernetes.io/component: evaluator
+spec:
+  group: kguardian.dev
+  scope: Namespaced
+  names:
+    kind: AuditNetworkPolicy
+    listKind: AuditNetworkPolicyList
+    plural: auditnetworkpolicies
+    singular: auditnetworkpolicy
+    shortNames:
+      - anp
+    categories:
+      - kguardian
+      - networking
+  versions:
+    - name: v1alpha1
+      served: true
+      storage: true
+      subresources:
+        status: {}
+      additionalPrinterColumns:
+        - name: Pod-Selector
+          type: string
+          description: Pods this policy targets
+          jsonPath: .spec.podSelector
+        - name: Would-Deny
+          type: integer
+          description: Flows that would have been denied (rolling window)
+          jsonPath: .status.evaluation.flowsWouldDeny
+        - name: Last-Evaluated
+          type: date
+          jsonPath: .status.evaluation.lastEvaluated
+        - name: Age
+          type: date
+          jsonPath: .metadata.creationTimestamp
+      schema:
+        openAPIV3Schema:
+          description: |
+            AuditNetworkPolicy mirrors networking.k8s.io/v1.NetworkPolicy 1:1
+            in spec shape. The kguardian-evaluator watches observed pod
+            traffic and reports flows that *would* be denied by this policy
+            without actually dropping anything. Promote to enforced policy
+            by re-applying the same spec under kind: NetworkPolicy.
+          type: object
+          required: [spec]
+          properties:
+            apiVersion: { type: string }
+            kind: { type: string }
+            metadata: { type: object }
+            spec:
+              description: |
+                NetworkPolicySpec — identical to networking.k8s.io/v1
+                NetworkPolicy. See
+                https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.32/#networkpolicyspec-v1-networking-k8s-io
+              type: object
+              required: [podSelector]
+              properties:
+                podSelector:
+                  type: object
+                  x-kubernetes-preserve-unknown-fields: true
+                policyTypes:
+                  type: array
+                  # Only two valid values exist; constraining the array
+                  # at admission stops accidental duplicates from being
+                  # accepted (and double-counted by the evaluator).
+                  maxItems: 2
+                  x-kubernetes-list-type: set
+                  items:
+                    type: string
+                    enum: [Ingress, Egress]
+                ingress:
+                  type: array
+                  items:
+                    type: object
+                    x-kubernetes-preserve-unknown-fields: true
+                egress:
+                  type: array
+                  items:
+                    type: object
+                    x-kubernetes-preserve-unknown-fields: true
+            status:
+              type: object
+              properties:
+                observedGeneration:
+                  type: integer
+                  format: int64
+                evaluation:
+                  type: object
+                  properties:
+                    lastEvaluated:
+                      type: string
+                      format: date-time
+                    flowsEvaluated:
+                      type: integer
+                      format: int64
+                    flowsWouldDeny:
+                      type: integer
+                      format: int64
+                    topOffenders:
+                      type: array
+                      maxItems: 50
+                      items:
+                        type: object
+                        properties:
+                          srcPod: { type: string }
+                          dstPod: { type: string }
+                          dstPort: { type: integer, format: int32 }
+                          protocol: { type: string }
+                          direction: { type: string }
+                          count: { type: integer, format: int64 }
+
+---
+# Source: kguardian/templates/broker/serviceaccount.yaml
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: broker
+  labels:
+    app.kubernetes.io/instance: kguardian
+    app.kubernetes.io/managed-by: Helm
+automountServiceAccountToken: false
+---
+# Source: kguardian/templates/controller/serviceaccount.yaml
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: controller
+  labels:
+    app.kubernetes.io/instance: kguardian
+    app.kubernetes.io/managed-by: Helm
+automountServiceAccountToken: true
+---
+# Source: kguardian/templates/database/serviceaccount.yaml
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: database
+  labels:
+    app.kubernetes.io/instance: kguardian
+    app.kubernetes.io/managed-by: Helm
+automountServiceAccountToken: false
+---
+# Source: kguardian/templates/evaluator/serviceaccount.yaml
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: evaluator
+  labels:
+    app.kubernetes.io/instance: kguardian
+    app.kubernetes.io/managed-by: Helm
+automountServiceAccountToken: true
+---
+# Source: kguardian/templates/frontend/serviceaccount.yaml
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: frontend
+  namespace: kguardian
+  labels:
+    app.kubernetes.io/instance: kguardian
+    app.kubernetes.io/managed-by: Helm
+automountServiceAccountToken: false
+---
+# Source: kguardian/templates/database/secret.yaml
+apiVersion: v1
+kind: Secret
+metadata:
+  name: kguardian-db-credentials
+  labels:
+    app.kubernetes.io/instance: kguardian
+    app.kubernetes.io/managed-by: Helm
+type: Opaque
+data:
+  password: "d1pqdXJGaHV0WTRkbjFZc0JLV1lPQTFB"
+---
+# Source: kguardian/templates/database/pvc.yaml
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: kguardian-db-data
+  labels:
+    app.kubernetes.io/instance: kguardian
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/name: kguardian-db
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 10Gi
+---
+# Source: kguardian/templates/crds/imagetrustpolicy.yaml
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  annotations:
+    helm.sh/resource-policy: keep
+  labels:
+    app.kubernetes.io/component: evaluator
+    app.kubernetes.io/instance: kguardian
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/name: kguardian
+  name: imagetrustpolicies.kguardian.dev
+spec:
+  group: kguardian.dev
+  names:
+    categories:
+    - kguardian
+    kind: ImageTrustPolicy
+    listKind: ImageTrustPolicyList
+    plural: imagetrustpolicies
+    shortNames:
+    - itp
+    singular: imagetrustpolicy
+  scope: Namespaced
+  versions:
+  - additionalPrinterColumns:
+    - jsonPath: .status.evaluation.state
+      name: State
+      type: string
+    - jsonPath: .status.evaluation.containers
+      name: Containers
+      type: integer
+    - jsonPath: .status.evaluation.wouldDeny
+      name: Would-Deny
+      type: integer
+    - jsonPath: .status.evaluation.unknown
+      name: Unknown
+      type: integer
+    - jsonPath: .status.evaluation.lastEvaluated
+      name: Last-Evaluated
+      type: date
+    - jsonPath: .metadata.creationTimestamp
+      name: Age
+      type: date
+    name: v1alpha1
+    schema:
+      openAPIV3Schema:
+        description: |
+          Who must have signed the images this namespace's workloads run.
+          Report only: the kguardian evaluator compares every running
+          container's image with the signatures kguardian verified and
+          records in status what would be denied. Nothing is admitted or
+          blocked and there is no webhook. Generate the enforcing Kyverno
+          or policy-controller policy with kguardian when ready.
+        properties:
+          apiVersion:
+            type: string
+          kind:
+            type: string
+          metadata:
+            type: object
+          spec:
+            properties:
+              attestations:
+                description: |
+                  Attestations that must also be attached, verified, and
+                  signed by one of the authorities.
+                items:
+                  properties:
+                    builderIdRegExp:
+                      maxLength: 1024
+                      type: string
+                    predicateType:
+                      maxLength: 512
+                      type: string
+                    sourceRepoRegExp:
+                      maxLength: 1024
+                      type: string
+                  required:
+                  - predicateType
+                  type: object
+                maxItems: 16
+                type: array
+              authorities:
+                description: |
+                  An image is trusted when a signature from any one of
+                  these verified. Exactly one of keyless and key each.
+                items:
+                  oneOf:
+                  - required:
+                    - keyless
+                  - required:
+                    - key
+                  properties:
+                    key:
+                      description: |
+                        A public key (PEM) or the sha256 (hex) of its DER
+                        SubjectPublicKeyInfo. The supplychain component must
+                        hold the same key to verify such signatures
+                        (supplychain.signatureDiscovery.publicKeys).
+                      properties:
+                        fingerprint:
+                          pattern: ^[0-9a-fA-F]{64}$
+                          type: string
+                        publicKey:
+                          maxLength: 16384
+                          type: string
+                      type: object
+                    keyless:
+                      description: |
+                        Fulcio certificate identity. issuer (or
+                        issuerRegExp) and subject (or subjectRegExp) are
+                        both required; regular expressions must match the
+                        whole value.
+                      properties:
+                        issuer:
+                          maxLength: 1024
+                          type: string
+                        issuerRegExp:
+                          maxLength: 1024
+                          type: string
+                        subject:
+                          maxLength: 1024
+                          type: string
+                        subjectRegExp:
+                          maxLength: 1024
+                          type: string
+                      type: object
+                    name:
+                      maxLength: 128
+                      type: string
+                  type: object
+                maxItems: 32
+                minItems: 1
+                type: array
+              images:
+                description: |
+                  Glob patterns over the image repository
+                  (docker.io/library/nginx, ghcr.io/org/app). "*" matches
+                  within one path segment, "**" across segments. Empty
+                  matches every image.
+                items:
+                  maxLength: 512
+                  type: string
+                maxItems: 64
+                type: array
+            required:
+            - authorities
+            type: object
+          status:
+            description: Written by the kguardian evaluator.
+            properties:
+              conditions:
+                description: BrokerRead (True once running containers were read; False
+                  with NeverRead, BrokerUnavailable or BrokerUnauthorized).
+                items:
+                  properties:
+                    lastTransitionTime:
+                      format: date-time
+                      type: string
+                    message:
+                      maxLength: 32768
+                      type: string
+                    observedGeneration:
+                      format: int64
+                      minimum: 0
+                      type: integer
+                    reason:
+                      maxLength: 1024
+                      minLength: 1
+                      type: string
+                    status:
+                      enum:
+                      - "True"
+                      - "False"
+                      - Unknown
+                      type: string
+                    type:
+                      maxLength: 316
+                      type: string
+                  required:
+                  - type
+                  - status
+                  - lastTransitionTime
+                  - reason
+                  - message
+                  type: object
+                type: array
+                x-kubernetes-list-map-keys:
+                - type
+                x-kubernetes-list-type: map
+              error:
+                type: string
+              evaluation:
+                properties:
+                  containers:
+                    format: int64
+                    type: integer
+                  findings:
+                    items:
+                      properties:
+                        container:
+                          type: string
+                        digest:
+                          type: string
+                        namespace:
+                          type: string
+                        reason:
+                          type: string
+                        repository:
+                          type: string
+                        verdict:
+                          type: string
+                        workload:
+                          type: string
+                      type: object
+                    type: array
+                  lastChanged:
+                    format: date-time
+                    type: string
+                  lastEvaluated:
+                    format: date-time
+                    type: string
+                  state:
+                    enum:
+                    - evaluated
+                    - never-read
+                    - broker-unavailable
+                    - broker-unauthorized
+                    type: string
+                  truncated:
+                    type: boolean
+                  trusted:
+                    format: int64
+                    type: integer
+                  unknown:
+                    format: int64
+                    type: integer
+                  wouldDeny:
+                    format: int64
+                    type: integer
+                type: object
+              message:
+                description: Why containers are Unknown because the broker could not
+                  be read, with the last successful read.
+                type: string
+              observedGeneration:
+                format: int64
+                type: integer
+            type: object
+        required:
+        - spec
+        type: object
+    served: true
+    storage: true
+    subresources:
+      status: {}
+---
+# Source: kguardian/templates/crds/imagetrustpolicy.yaml
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  annotations:
+    helm.sh/resource-policy: keep
+  labels:
+    app.kubernetes.io/component: evaluator
+    app.kubernetes.io/instance: kguardian
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/name: kguardian
+  name: clusterimagetrustpolicies.kguardian.dev
+spec:
+  group: kguardian.dev
+  names:
+    categories:
+    - kguardian
+    kind: ClusterImageTrustPolicy
+    listKind: ClusterImageTrustPolicyList
+    plural: clusterimagetrustpolicies
+    shortNames:
+    - citp
+    singular: clusterimagetrustpolicy
+  scope: Cluster
+  versions:
+  - additionalPrinterColumns:
+    - jsonPath: .status.evaluation.state
+      name: State
+      type: string
+    - jsonPath: .status.evaluation.containers
+      name: Containers
+      type: integer
+    - jsonPath: .status.evaluation.wouldDeny
+      name: Would-Deny
+      type: integer
+    - jsonPath: .status.evaluation.unknown
+      name: Unknown
+      type: integer
+    - jsonPath: .status.evaluation.lastEvaluated
+      name: Last-Evaluated
+      type: date
+    - jsonPath: .metadata.creationTimestamp
+      name: Age
+      type: date
+    name: v1alpha1
+    schema:
+      openAPIV3Schema:
+        description: |
+          Cluster-scoped ImageTrustPolicy: the same spec plus a
+          namespaceSelector (nil or {} matches every namespace). Report
+          only, like ImageTrustPolicy.
+        properties:
+          apiVersion:
+            type: string
+          kind:
+            type: string
+          metadata:
+            type: object
+          spec:
+            properties:
+              attestations:
+                description: |
+                  Attestations that must also be attached, verified, and
+                  signed by one of the authorities.
+                items:
+                  properties:
+                    builderIdRegExp:
+                      maxLength: 1024
+                      type: string
+                    predicateType:
+                      maxLength: 512
+                      type: string
+                    sourceRepoRegExp:
+                      maxLength: 1024
+                      type: string
+                  required:
+                  - predicateType
+                  type: object
+                maxItems: 16
+                type: array
+              authorities:
+                description: |
+                  An image is trusted when a signature from any one of
+                  these verified. Exactly one of keyless and key each.
+                items:
+                  oneOf:
+                  - required:
+                    - keyless
+                  - required:
+                    - key
+                  properties:
+                    key:
+                      description: |
+                        A public key (PEM) or the sha256 (hex) of its DER
+                        SubjectPublicKeyInfo. The supplychain component must
+                        hold the same key to verify such signatures
+                        (supplychain.signatureDiscovery.publicKeys).
+                      properties:
+                        fingerprint:
+                          pattern: ^[0-9a-fA-F]{64}$
+                          type: string
+                        publicKey:
+                          maxLength: 16384
+                          type: string
+                      type: object
+                    keyless:
+                      description: |
+                        Fulcio certificate identity. issuer (or
+                        issuerRegExp) and subject (or subjectRegExp) are
+                        both required; regular expressions must match the
+                        whole value.
+                      properties:
+                        issuer:
+                          maxLength: 1024
+                          type: string
+                        issuerRegExp:
+                          maxLength: 1024
+                          type: string
+                        subject:
+                          maxLength: 1024
+                          type: string
+                        subjectRegExp:
+                          maxLength: 1024
+                          type: string
+                      type: object
+                    name:
+                      maxLength: 128
+                      type: string
+                  type: object
+                maxItems: 32
+                minItems: 1
+                type: array
+              images:
+                description: |
+                  Glob patterns over the image repository
+                  (docker.io/library/nginx, ghcr.io/org/app). "*" matches
+                  within one path segment, "**" across segments. Empty
+                  matches every image.
+                items:
+                  maxLength: 512
+                  type: string
+                maxItems: 64
+                type: array
+              namespaceSelector:
+                description: Namespaces this policy applies to (nil or {} = all).
+                type: object
+                x-kubernetes-preserve-unknown-fields: true
+            required:
+            - authorities
+            type: object
+          status:
+            description: Written by the kguardian evaluator.
+            properties:
+              conditions:
+                description: BrokerRead (True once running containers were read; False
+                  with NeverRead, BrokerUnavailable or BrokerUnauthorized).
+                items:
+                  properties:
+                    lastTransitionTime:
+                      format: date-time
+                      type: string
+                    message:
+                      maxLength: 32768
+                      type: string
+                    observedGeneration:
+                      format: int64
+                      minimum: 0
+                      type: integer
+                    reason:
+                      maxLength: 1024
+                      minLength: 1
+                      type: string
+                    status:
+                      enum:
+                      - "True"
+                      - "False"
+                      - Unknown
+                      type: string
+                    type:
+                      maxLength: 316
+                      type: string
+                  required:
+                  - type
+                  - status
+                  - lastTransitionTime
+                  - reason
+                  - message
+                  type: object
+                type: array
+                x-kubernetes-list-map-keys:
+                - type
+                x-kubernetes-list-type: map
+              error:
+                type: string
+              evaluation:
+                properties:
+                  containers:
+                    format: int64
+                    type: integer
+                  findings:
+                    items:
+                      properties:
+                        container:
+                          type: string
+                        digest:
+                          type: string
+                        namespace:
+                          type: string
+                        reason:
+                          type: string
+                        repository:
+                          type: string
+                        verdict:
+                          type: string
+                        workload:
+                          type: string
+                      type: object
+                    type: array
+                  lastChanged:
+                    format: date-time
+                    type: string
+                  lastEvaluated:
+                    format: date-time
+                    type: string
+                  state:
+                    enum:
+                    - evaluated
+                    - never-read
+                    - broker-unavailable
+                    - broker-unauthorized
+                    type: string
+                  truncated:
+                    type: boolean
+                  trusted:
+                    format: int64
+                    type: integer
+                  unknown:
+                    format: int64
+                    type: integer
+                  wouldDeny:
+                    format: int64
+                    type: integer
+                type: object
+              message:
+                description: Why containers are Unknown because the broker could not
+                  be read, with the last successful read.
+                type: string
+              observedGeneration:
+                format: int64
+                type: integer
+            type: object
+        required:
+        - spec
+        type: object
+    served: true
+    storage: true
+    subresources:
+      status: {}
+---
+# Source: kguardian/templates/crds/seccompprofile.yaml
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  annotations:
+    helm.sh/resource-policy: keep
+  labels:
+    app.kubernetes.io/instance: kguardian
+    app.kubernetes.io/managed-by: Helm
+  name: seccompprofiles.kguardian.dev
+spec:
+  group: kguardian.dev
+  names:
+    kind: SeccompProfile
+    plural: seccompprofiles
+    shortNames:
+    - scmp
+    singular: seccompprofile
+  scope: Namespaced
+  versions:
+  - additionalPrinterColumns:
+    - jsonPath: .spec.defaultAction
+      name: Action
+      type: string
+    - jsonPath: .status.distribution.summary
+      name: Ready
+      type: string
+    - jsonPath: .status.drift
+      name: Drift
+      type: string
+    - jsonPath: .status.denials.observed
+      name: Denials
+      type: integer
+    - jsonPath: .metadata.creationTimestamp
+      name: Age
+      type: date
+    name: v1alpha1
+    schema:
+      openAPIV3Schema:
+        description: 'A seccomp profile that kguardian distributes to every node as
+          kguardian/<namespace>/<name>.json under the kubelet seccomp root. Reference
+          it from a pod with securityContext.seccompProfile {type: Localhost, localhostProfile:
+          kguardian/<namespace>/<name>.json}.'
+        properties:
+          spec:
+            description: |-
+              Spec of a `SeccompProfile`: a seccomp profile in its native shape,
+              plus an optional pointer at the workload it is for.
+            properties:
+              architectures:
+                description: |-
+                  Architectures the profile applies to (seccomp `architectures`).
+                  Omitted ⇒ the rendered file carries no `architectures` field.
+                items:
+                  description: |-
+                    A seccomp `architectures` entry, named the way libseccomp and the OCI
+                    runtime-spec name it (`SCMP_ARCH_*`). The runtime resolves each entry
+                    by name when it creates the container, and one it does not know fails
+                    the pod outright (`runc create failed: string SCMP_ARCH_ARM64 is not a
+                    valid arch for seccomp`) rather than being skipped. `SCMP_ARCH_ARM64`
+                    was kguardian's own spelling of aarch64 and no runtime accepts it; it
+                    stays accepted here so the CRs written with it keep validating, and the
+                    Controller writes it to the node file as `SCMP_ARCH_AARCH64`. Use
+                    `SCMP_ARCH_AARCH64` in new manifests.
+                  enum:
+                  - SCMP_ARCH_X86_64
+                  - SCMP_ARCH_ARM64
+                  - SCMP_ARCH_X86
+                  - SCMP_ARCH_X32
+                  - SCMP_ARCH_AARCH64
+                  type: string
+                nullable: true
+                type: array
+              defaultAction:
+                description: Action for any syscall not matched by a rule.
+                enum:
+                - SCMP_ACT_LOG
+                - SCMP_ACT_ERRNO
+                - SCMP_ACT_KILL
+                - SCMP_ACT_KILL_PROCESS
+                type: string
+              syscalls:
+                description: |-
+                  Syscall rules. kguardian generates `SCMP_ACT_ALLOW` rules only;
+                  the other actions are accepted for hand edits.
+                items:
+                  description: 'One seccomp rule: a set of syscall names sharing an
+                    action.'
+                  properties:
+                    action:
+                      enum:
+                      - SCMP_ACT_ALLOW
+                      - SCMP_ACT_LOG
+                      - SCMP_ACT_ERRNO
+                      - SCMP_ACT_KILL
+                      - SCMP_ACT_KILL_PROCESS
+                      type: string
+                    errnoRet:
+                      description: errno to return for `SCMP_ACT_ERRNO` rules.
+                      format: uint32
+                      minimum: 0
+                      nullable: true
+                      type: integer
+                    names:
+                      description: Syscall names (`^[a-z][a-z0-9_]{0,63}$`).
+                      items:
+                        description: A syscall name. Validated by the CRD schema pattern.
+                        pattern: ^[a-z][a-z0-9_]{0,63}$
+                        type: string
+                      minItems: 1
+                      type: array
+                  required:
+                  - action
+                  - names
+                  type: object
+                minItems: 1
+                type: array
+              workloadRef:
+                description: |-
+                  The workload this profile is for. Enables the `CaptureComplete`
+                  and `Drift` conditions; optional.
+                nullable: true
+                properties:
+                  kind:
+                    enum:
+                    - Deployment
+                    - StatefulSet
+                    - DaemonSet
+                    - CronJob
+                    - Job
+                    - ReplicaSet
+                    - ReplicationController
+                    type: string
+                  name:
+                    type: string
+                required:
+                - kind
+                - name
+                type: object
+            required:
+            - defaultAction
+            - syscalls
+            type: object
+          status:
+            description: |-
+              `status` of a `SeccompProfile`. Two writers: each controller
+              server-side-applies its own `nodes[name=<node>]` entry (field manager
+              `kguardian-controller/<node>`), and every controller applies the same
+              computed summary (everything else) under the shared manager
+              `kguardian-summary`, so the summary converges to the last writer.
+            nullable: true
+            properties:
+              conditions:
+                items:
+                  description: |-
+                    A `metav1.Condition`-shaped condition (`type`, `status`, `reason`,
+                    `message`, `lastTransitionTime`).
+                  properties:
+                    lastTransitionTime:
+                      nullable: true
+                      type: string
+                    message:
+                      default: ""
+                      type: string
+                    reason:
+                      type: string
+                    status:
+                      description: '`"True"`, `"False"` or `"Unknown"`.'
+                      type: string
+                    type:
+                      type: string
+                  required:
+                  - reason
+                  - status
+                  - type
+                  type: object
+                type: array
+                x-kubernetes-list-map-keys:
+                - type
+                x-kubernetes-list-type: map
+              denials:
+                description: |-
+                  Seccomp denials the broker has attributed to this CR's workload:
+                  syscalls the kernel's own filter acted on, as opposed to `drift`,
+                  which is inferred from what kguardian observed the workload call.
+
+                  A settled reading, not a live counter, and `refreshedAt` says when it
+                  was taken. Every node polls the Broker on its own schedule, so every
+                  node holds a slightly different reading; writing each one back would
+                  have the fleet rewrite this CR without end. A node therefore
+                  republishes the block only when its own reading is strictly stronger
+                  than the published one — a syscall or a verdict not listed there, or
+                  an order of magnitude more events — and otherwise leaves it alone
+                  until it is more than 15 minutes old, at which point the next node to
+                  reconcile replaces it outright.
+
+                  So `observed` trails live activity by up to 15 minutes, and it trails
+                  it in one direction: a workload climbing from 1,200 to 9,900 inside
+                  one order of magnitude keeps reporting 1,200 until the refresh, and
+                  so does a count that falls, whether because the retention window
+                  pruned older events or because the workload stopped. Read it as
+                  "denials on this scale, as of `refreshedAt`", not as a total. `GET
+                  /seccomp/denials` on the Broker is the live, per-event view.
+
+                  Present whenever the Broker gave an answer, including when that
+                  answer is zero. `observed: 0` means "checked, and clean". The whole
+                  block being absent means "not known" — the Broker was unreachable, it
+                  predates denial capture, or nothing on this cluster is capturing
+                  denials at all.
+
+                  Keeping those two apart is the point of the field. Zero is what
+                  clears a profile for promotion from `SCMP_ACT_LOG` to an enforcing
+                  action; absent is no evidence whatsoever, and collapsing them would
+                  hand out that clearance on the strength of nobody having looked. The
+                  `Denials` printer column reads `observed` straight out of this block,
+                  so it shows `0` for a cleared workload and stays blank for an unknown
+                  one — readable without going and fetching the condition. The
+                  `DenialsObserved` condition carries the same distinction with a
+                  reason attached, and its message renders this block and nothing else,
+                  so `kubectl get` and `kubectl describe` cannot name two different
+                  numbers.
+                nullable: true
+                properties:
+                  actions:
+                    description: |-
+                      The `SCMP_ACT_*` verdicts the kernel returned in this reading,
+                      sorted. What separates a profile that is only logging from one
+                      that is returning errors to the workload or killing it.
+                    items:
+                      type: string
+                    type: array
+                  lastSeen:
+                    description: |-
+                      RFC 3339; the most recent denial in this reading, when there has
+                      been one.
+                    nullable: true
+                    type: string
+                  observed:
+                    description: |-
+                      Denial events in this reading, across every syscall and action.
+                      This is the `Denials` printer column. Up to 15 minutes behind the
+                      Broker, and coarse — see the note on this block.
+                    format: uint64
+                    minimum: 0
+                    type: integer
+                  refreshedAt:
+                    description: |-
+                      RFC 3339; when this reading was taken from the Broker. Every
+                      other field in the block is as of this instant. Absent on a block
+                      written by a controller from before this field existed; the next
+                      reconcile stamps one.
+                    nullable: true
+                    type: string
+                  syscalls:
+                    description: Distinct syscall names denied in this reading, sorted.
+                    items:
+                      type: string
+                    type: array
+                required:
+                - observed
+                type: object
+              distribution:
+                nullable: true
+                properties:
+                  ready:
+                    format: uint32
+                    minimum: 0
+                    type: integer
+                  state:
+                    enum:
+                    - Ready
+                    - Partial
+                    - Pending
+                    type: string
+                  summary:
+                    description: '`ready/total`, for the `Ready` printer column.'
+                    nullable: true
+                    type: string
+                  total:
+                    format: uint32
+                    minimum: 0
+                    type: integer
+                required:
+                - ready
+                - state
+                - total
+                type: object
+              drift:
+                description: |-
+                  Mirror of the `Drift` condition's status (`True`/`False`/`Unknown`)
+                  for the printer column — CRD printer columns take simple JSON
+                  paths only, no `[?(@.type=="Drift")]` filters.
+                nullable: true
+                type: string
+              hash:
+                description: FNV-1a-64 (hex) of the rendered file — what is on a ready
+                  node.
+                nullable: true
+                type: string
+              localhostProfile:
+                description: The `localhostProfile` value pods reference.
+                nullable: true
+                type: string
+              nodes:
+                description: Per-node state; each entry is owned by that node's controller.
+                items:
+                  properties:
+                    hash:
+                      type: string
+                    lastWritten:
+                      description: RFC 3339; when this node last wrote the file.
+                      nullable: true
+                      type: string
+                    name:
+                      type: string
+                  required:
+                  - hash
+                  - name
+                  type: object
+                type: array
+                x-kubernetes-list-map-keys:
+                - name
+                x-kubernetes-list-type: map
+              observedGeneration:
+                format: int64
+                nullable: true
+                type: integer
+            type: object
+        required:
+        - spec
+        title: SeccompProfile
+        type: object
+    served: true
+    storage: true
+    subresources:
+      status: {}
+---
+# Source: kguardian/templates/clusterrole.yaml
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: kguardian-viewer
+  labels:
+    app.kubernetes.io/instance: kguardian
+    app.kubernetes.io/managed-by: Helm
+  
+rules:
+- apiGroups: [""]
+  resources: ["namespaces", "pods", "services"]
+  verbs:
+    - get
+    - watch
+    - list
+# The controller reads its OWN Node object once at startup to derive
+# coarse environment facts (provider/distro/CNI/IP family/OS) for the
+# anonymous telemetry check-in (docs/telemetry.mdx). get only — no
+# list/watch over nodes.
+- apiGroups: [""]
+  resources: ["nodes"]
+  verbs:
+    - get
+- apiGroups: ["apps"]
+  resources:
+  - deployments
+  - replicasets
+  - statefulsets
+  - daemonsets
+  verbs:
+  - get
+  - list
+  - watch
+# A pod owned by a Job is keyed on the Job's CronJob when it has one, so
+# every scheduled run shares one workload profile. The controller reads
+# the Job's ownerReferences with a single get; it never lists or watches
+# Jobs and never reads the CronJob itself.
+- apiGroups: ["batch"]
+  resources: ["jobs"]
+  verbs:
+    - get
+---
+# Source: kguardian/templates/evaluator/clusterrole.yaml
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: kguardian-evaluator
+  labels:
+    app.kubernetes.io/instance: kguardian
+    app.kubernetes.io/managed-by: Helm
+rules:
+  # Read pod + namespace state for selector evaluation.
+  - apiGroups: [""]
+    resources: [pods, namespaces]
+    verbs: [get, list, watch]
+  # Read the NetworkPolicies actually installed in the cluster, to
+  # classify a reported drop by whether one could have caused it. The
+  # drop probe observes a TCP handshake that never completed and cannot
+  # see why; without this the evaluator reports every drop cause as
+  # "unknown", which is honest but unhelpful. Read-only, and its own
+  # informer is deliberately excluded from the startup sync gate so an
+  # evaluator that rolls out ahead of this rule still starts.
+  - apiGroups: ["networking.k8s.io"]
+    resources: [networkpolicies]
+    verbs: [list, watch]
+  # Watch the AuditNetworkPolicy CRDs via the dynamic client.
+  - apiGroups: [kguardian.dev]
+    resources: [auditnetworkpolicies, auditclusternetworkpolicies]
+    verbs: [get, list, watch]
+  # Allow the evaluator to write back rolling-window evaluation summary
+  # via the status subresource. Spec edits are not granted.
+  - apiGroups: [kguardian.dev]
+    resources: [auditnetworkpolicies/status, auditclusternetworkpolicies/status]
+    verbs: [get, update, patch]
+  # Emit Kubernetes Events on the AuditNetworkPolicy when a flow would
+  # be denied (post-MVP — RBAC pre-granted so it's ready when the
+  # event-emission code lands).
+  - apiGroups: [""]
+    resources: [events]
+    verbs: [create, patch]
+---
+# Source: kguardian/templates/clusterrolebinding.yaml
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: kguardian
+subjects:
+- kind: ServiceAccount
+  name: controller
+  namespace: kguardian
+roleRef:
+  kind: ClusterRole
+  name: kguardian-viewer
+  apiGroup: rbac.authorization.k8s.io
+---
+# Source: kguardian/templates/evaluator/clusterrolebinding.yaml
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: kguardian-kguardian-evaluator
+  labels:
+    app.kubernetes.io/instance: kguardian
+    app.kubernetes.io/managed-by: Helm
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: kguardian-evaluator
+subjects:
+  - kind: ServiceAccount
+    name: evaluator
+    namespace: kguardian
+---
+# Source: kguardian/templates/broker/role.yaml
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: kguardian-broker-leader-election
+  namespace: kguardian
+  labels:
+    app.kubernetes.io/instance: kguardian
+    app.kubernetes.io/managed-by: Helm
+rules:
+  - apiGroups: ["coordination.k8s.io"]
+    resources: [leases]
+    verbs: [create]
+  - apiGroups: ["coordination.k8s.io"]
+    resources: [leases]
+    resourceNames: ["kguardian-broker-leader"]
+    verbs: [get, update]
+---
+# Source: kguardian/templates/broker/role.yaml
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: kguardian-broker-leader-election
+  namespace: kguardian
+  labels:
+    app.kubernetes.io/instance: kguardian
+    app.kubernetes.io/managed-by: Helm
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: kguardian-broker-leader-election
+subjects:
+  - kind: ServiceAccount
+    name: broker
+    namespace: kguardian
+---
+# Source: kguardian/templates/broker/service.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: kguardian-broker
+  labels:
+    app.kubernetes.io/instance: kguardian
+    app.kubernetes.io/managed-by: Helm
+spec:
+  type: ClusterIP
+  ports:
+    - port: 9090
+      targetPort: http
+      protocol: TCP
+      name: http
+  selector:
+    app.kubernetes.io/name: kguardian-broker
+---
+# Source: kguardian/templates/database/service.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: kguardian-db
+  labels:
+    app.kubernetes.io/instance: kguardian
+    app.kubernetes.io/managed-by: Helm
+spec:
+  type: ClusterIP
+  ports:
+    - port: 5432
+      # targetPort: postgresdb
+      protocol: TCP
+      name: http
+  selector:
+    app.kubernetes.io/name: kguardian-db
+---
+# Source: kguardian/templates/evaluator/service.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: kguardian-evaluator
+  labels:
+    app.kubernetes.io/instance: kguardian
+    app.kubernetes.io/managed-by: Helm
+spec:
+  type: ClusterIP
+  ports:
+    - port: 8082
+      targetPort: http
+      protocol: TCP
+      name: http
+  selector:
+    app.kubernetes.io/name: kguardian-evaluator
+---
+# Source: kguardian/templates/frontend/service.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: kguardian-frontend
+  namespace: kguardian
+  labels:
+    app.kubernetes.io/instance: kguardian
+    app.kubernetes.io/managed-by: Helm
+spec:
+  type: ClusterIP
+  ports:
+    - port: 5173
+      targetPort: http
+      protocol: TCP
+      name: http
+  selector:
+    app.kubernetes.io/name: kguardian-frontend
+---
+# Source: kguardian/templates/controller/daemonset.yaml
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: kguardian-controller
+  labels:
+    app.kubernetes.io/instance: kguardian
+    app.kubernetes.io/managed-by: Helm
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: kguardian
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: kguardian
+        app.kubernetes.io/instance: kguardian
+        app.kubernetes.io/managed-by: Helm
+    spec:
+      automountServiceAccountToken: true
+      hostNetwork: true
+      initContainers:
+        - name: wait-for-api
+          image: "busybox:1.38.0"
+          imagePullPolicy: IfNotPresent
+          command: ["sh", "-c", "until wget -qO- http://kguardian-broker.kguardian.svc.cluster.local:9090/health; do sleep 5; done"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+              - ALL
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            runAsUser: 65534
+      containers:
+        - name: controller
+          image: "ghcr.io/kguardian-dev/kguardian/controller:v1.17.2"
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            allowPrivilegeEscalation: true
+            capabilities:
+              add:
+              - CAP_BPF
+            privileged: true
+            readOnlyRootFilesystem: true
+          env:
+          - name: RUST_LOG
+            value: INFO
+          - name: CURRENT_NODE
+            valueFrom:
+              fieldRef:
+                fieldPath: spec.nodeName
+          - name: API_ENDPOINT
+            value: "http://kguardian-broker.kguardian.svc.cluster.local:9090"
+          
+          - name: EXCLUDED_NAMESPACES
+            value: "kguardian,kube-system"
+          - name: IGNORE_DAEMONSET_TRAFFIC
+            value: "true"
+          - name: CONTAINERD_SOCK
+            value: "/run/containerd/containerd.sock"
+          # Syscall capture tier. Only `full` yields a complete seccomp
+          # profile; see values.yaml `syscalls`.
+          - name: SYSCALL_CAPTURE_LEVEL
+            value: "full"
+          # Kernel seccomp verdict capture (the audit_seccomp kprobe). This
+          # is a different signal from SYSCALL_CAPTURE_LEVEL above: that is
+          # eBPF syscall *observation*, used to build a profile; this is
+          # the kernel's own *verdict* on a filter already loaded from one.
+          # See values.yaml `seccomp.denials`.
+          - name: SECCOMP_DENIAL_CAPTURE
+            value: "true"
+          - name: SECCOMP_DENIAL_INTERVAL_SECONDS
+            value: "10"
+          # Per-container exec / library inventory (values.yaml
+          # `controller.runtimeInventory`).
+          - name: RUNTIME_INVENTORY
+            value: "off"
+          - name: RUNTIME_INVENTORY_CAPABILITIES
+            value: "false"
+          # Compute gauges + noisy-neighbour detection (values.yaml `compute`).
+          # The cgroup sampler is the master switch; the scheduler probe is a
+          # second switch beneath it and is off by default until measured.
+          - name: COMPUTE_ENABLED
+            value: "true"
+          - name: COMPUTE_SAMPLE_INTERVAL_SECS
+            value: "5"
+          - name: COMPUTE_CONTENTION_ENABLED
+            value: "false"
+          - name: COMPUTE_MIN_RUNQ_LATENCY_US
+            value: "100"
+          volumeMounts:
+          - name: cgroupfs
+            mountPath: /sys/fs/cgroup
+            readOnly: true
+          - mountPath: /sys/kernel/debug
+            name: debugfs
+            readOnly: true
+          - name: bpffs
+            mountPath: /sys/fs/bpf
+            readOnly: true
+          - name: run-containerd-bundle
+            mountPath: /run/containerd/io.containerd.runtime.v2.task
+            readOnly: true
+          - name: containerd-sock
+            mountPath: /run/containerd/containerd.sock
+            readOnly: true
+          - mountPath: /sys/kernel/tracing
+            name: tracefs
+            readOnly: true
+          - mountPath: /proc
+            name: hostproc
+            readOnly: true
+          resources:
+            limits:
+              memory: 512Mi
+            requests:
+              cpu: 100m
+              memory: 256Mi
+      serviceAccountName: controller
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+      dnsPolicy: ClusterFirstWithHostNet
+      tolerations:
+        - effect: NoSchedule
+          key: node-role.kubernetes.io/control-plane
+          operator: Exists
+      volumes:
+      - name: bpffs
+        hostPath:
+          path: /sys/fs/bpf
+          type: Directory
+      - name: run-containerd-bundle
+        hostPath:
+          path: /run/containerd/io.containerd.runtime.v2.task
+      - name: containerd-sock
+        hostPath:
+          path: /run/containerd/containerd.sock
+      - hostPath:
+          path: /proc
+          type: Directory
+        name: hostproc
+      - hostPath:
+          path: /sys/kernel/debug
+        name: debugfs
+      - hostPath:
+          path: /sys/kernel/tracing
+          type: Directory
+        name: tracefs
+      # cgroup v2 root, read-only. Two features need it and they are
+      # switched independently:
+      #
+      #   * the compute sampler reads cpu.stat, cpu.pressure, memory.*
+      #     per container and /sys/fs/cgroup/cgroup.controllers for the
+      #     node facts;
+      #   * seccomp denial capture resolves each container's cgroup id
+      #     from this tree (name_to_handle_at), which is the only way to
+      #     attribute a hostNetwork pod's kernel verdicts — such a pod
+      #     shares the node's network namespace with every other one, so
+      #     the netns inode names none of them.
+      #
+      # Without the mount the second degrades to counting and dropping
+      # those verdicts, and a workload nothing can attribute reports no
+      # denials, which reads as no denials. Keep this condition in step
+      # with the registry's in controller/src/main.rs. Nothing is ever
+      # written here.
+      - name: cgroupfs
+        hostPath:
+          path: /sys/fs/cgroup
+          type: Directory
+      nodeSelector:
+        kubernetes.io/os: linux
+---
+# Source: kguardian/templates/broker/deployment.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kguardian-broker
+  labels:
+    app.kubernetes.io/instance: kguardian
+    app.kubernetes.io/managed-by: Helm
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: kguardian-broker
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/instance: kguardian
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: kguardian-broker
+    spec:
+      automountServiceAccountToken: false
+      serviceAccountName: broker
+      securityContext:
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        runAsGroup: 1000
+        runAsUser: 1000
+        seccompProfile:
+          type: RuntimeDefault
+        supplementalGroups:
+        - 1000
+      initContainers:
+        - name: wait-for-db
+          image: "busybox:1.38.0"
+          imagePullPolicy: IfNotPresent
+          command: ["sh", "-c", "until nc -z kguardian-db.kguardian.svc.cluster.local 5432; do echo 'waiting for db'; sleep 2; done"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+              - ALL
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            runAsUser: 65534
+      containers:
+        - name: broker
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+              - ALL
+            privileged: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            runAsUser: 1000
+          image: "ghcr.io/kguardian-dev/kguardian/broker:v1.20.1"
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 9090
+              protocol: TCP
+          env:
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: kguardian-db-credentials
+                  key: password
+            - name: DATABASE_URL
+              value: "postgres://rust:$(DB_PASSWORD)@kguardian-db.kguardian.svc.cluster.local:5432/kube"
+            
+            - name: EVALUATOR_URL
+              value: "http://kguardian-evaluator.kguardian.svc.cluster.local:8082"
+            
+            - name: AUDIT_VERDICTS_RETENTION_DAYS
+              value: "30"
+            - name: AUDIT_VERDICTS_RETENTION_INTERVAL_SECS
+              value: "3600"
+            - name: AUDIT_VERDICTS_RETENTION_BATCH_SIZE
+              value: "5000"
+            
+            
+            - name: POD_TRAFFIC_RETENTION_DAYS
+              value: "14"
+            - name: POD_TRAFFIC_RETENTION_INTERVAL_SECS
+              value: "3600"
+            - name: POD_TRAFFIC_RETENTION_BATCH_SIZE
+              value: "5000"
+            - name: POD_TRAFFIC_MAX_ROWS_PER_POD
+              value: "0"
+            
+            - name: SECCOMP_DENIALS_RETENTION_DAYS
+              value: "30"
+            - name: SECCOMP_DENIALS_RETENTION_INTERVAL_SECS
+              value: "3600"
+            - name: SECCOMP_DENIALS_RETENTION_BATCH_SIZE
+              value: "5000"
+            
+            - name: SECCOMP_DENIAL_METRICS_INTERVAL_SECS
+              value: "15"
+            
+            - name: SECCOMP_PROFILES_CACHE_TTL_SECS
+              value: "10"
+            
+            - name: SECCOMP_NODE_STATUS_STALE_SECS
+              value: "900"
+            
+            
+            - name: SIGNATURE_DISCOVERY_ENABLED
+              value: "false"
+            - name: IMAGE_INVENTORY_RUNNING_WINDOW_SECS
+              value: "900"
+            - name: IMAGE_INVENTORY_RETENTION_DAYS
+              value: "30"
+            - name: IMAGE_INVENTORY_RETENTION_INTERVAL_SECS
+              value: "3600"
+            - name: IMAGE_INVENTORY_RETENTION_BATCH_SIZE
+              value: "5000"
+            
+            - name: SUPPLYCHAIN_MAX_DECOMPRESSED_BYTES
+              value: "8388608"
+            - name: SUPPLYCHAIN_RETENTION_DAYS
+              value: "30"
+            - name: SUPPLYCHAIN_UNLINKED_GRACE_HOURS
+              value: "24"
+            - name: SUPPLYCHAIN_RETENTION_INTERVAL_SECS
+              value: "300"
+            - name: SUPPLYCHAIN_RETENTION_BATCH_SIZE
+              value: "50"
+            - name: SUPPLYCHAIN_SBOM_PAGE_TTL_SECS
+              value: "3600"
+            - name: SUPPLYCHAIN_TIER_EPSS
+              value: "0.1"
+            - name: SUPPLYCHAIN_TIER_UNKNOWN_EXPOSURE_AS_EXPOSED
+              value: "true"
+            - name: SUPPLYCHAIN_IN_USE_MIN_WINDOW_HOURS
+              value: "24"
+            - name: IMAGE_ATTESTATION_RETENTION_DAYS
+              value: "7"
+            
+            - name: RUNTIME_INVENTORY_RETENTION_DAYS
+              value: "30"
+            - name: AUDIT_INFLIGHT_PERMITS
+              value: "16"
+            - name: PEER_LATE_RESOLVE_WINDOW_SECS
+              value: "600"
+            - name: PEER_STALE_ALIVE_SECS
+              value: "900"
+            - name: AUDIT_EVAL_TIMEOUT_MS
+              value: "500"
+            - name: DB_POOL_MAX_SIZE
+              value: "32"
+            - name: DB_STATEMENT_TIMEOUT_MS
+              value: "30000"
+            - name: BROKER_READ_MEMORY_BUDGET_MB
+              value: "256"
+            - name: BROKER_READ_ACQUIRE_WAIT_MS
+              value: "5000"
+            # Downward API, not a templated value: reports the container's
+            # real memory limit in MiB whatever unit values.yaml spells it
+            # in. The broker clamps its read budget to 30% of this and warns
+            # if an operator raised the budget without raising the limit —
+            # the misconfiguration that OOMKilled it.
+            - name: BROKER_MEMORY_LIMIT_MB
+              valueFrom:
+                resourceFieldRef:
+                  containerName: broker
+                  resource: limits.memory
+                  divisor: 1Mi
+            - name: DB_MIGRATION_MAX_RETRIES
+              value: "10"
+            
+            - name: COMPUTE_HISTORY_RETENTION_DAYS
+              value: "7"
+            - name: COMPUTE_HISTORY_MINUTE_HOURS
+              value: "24"
+            - name: COMPUTE_THRESHOLD_STALL_SOME
+              value: "20"
+            - name: COMPUTE_THRESHOLD_RUNQ_P99_MS
+              value: "20"
+            - name: COMPUTE_THRESHOLD_THROTTLED_RATIO
+              value: "0.25"
+            - name: COMPUTE_THRESHOLD_THROTTLED_RATIO_MAX
+              value: "0.1"
+            - name: COMPUTE_THRESHOLD_BLAME_SHARE
+              value: "0.4"
+            - name: COMPUTE_THRESHOLD_MEM_STALL_SOME
+              value: "10"
+            - name: COMPUTE_THRESHOLD_REFAULT_PER_MIN
+              value: "1000"
+            - name: COMPUTE_THRESHOLD_MIN_RUNQ_EVENTS
+              value: "50"
+            # Anonymous version check-in (see docs/telemetry). CHART_VERSION
+            # and KUBE_VERSION are captured at install/upgrade time and ride
+            # the daily check-in; disable with telemetry.enabled=false.
+            - name: TELEMETRY_ENABLED
+              value: "false"
+            - name: TELEMETRY_ENDPOINT
+              value: "https://version.kguardian.dev/v1/check"
+            - name: CHART_VERSION
+              value: "1.29.2"
+            - name: KUBE_VERSION
+              value: "v1.35.0"
+            # Which optional features are on, as fixed slugs — part of
+            # the telemetry check-in (contract v2, docs/telemetry.mdx).
+            # Flag names only, never configuration values.
+            - name: FEATURES
+              value: "audit"
+            # VACUUM of the small high-churn tables when autovacuum falls
+            # behind (leader only; see broker/README.md).
+            - name: BROKER_MAINTENANCE_VACUUM_ENABLED
+              value: "true"
+            - name: BROKER_MAINTENANCE_VACUUM_INTERVAL_SECS
+              value: "300"
+            # Leader election for the cluster-singleton background jobs
+            # (retention, compute downsample, profile snapshotter, sweeps):
+            # with replicaCount > 1 only the Lease holder runs them. Off,
+            # every replica runs them.
+            - name: LEADER_ELECTION_ENABLED
+              value: "true"
+            - name: LEADER_ELECTION_LEASE_NAME
+              value: "kguardian-broker-leader"
+            - name: LEADER_ELECTION_LEASE_DURATION_SECS
+              value: "15"
+            - name: LEADER_ELECTION_RENEW_DEADLINE_SECS
+              value: "10"
+            - name: LEADER_ELECTION_RETRY_PERIOD_SECS
+              value: "2"
+            # The Lease holder identity and namespace.
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: POD_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+          # /health does a DB schema+reachability check, so it can blip
+          # 503 under heavy read load (e.g. a large /pod/info serialize).
+          # Liveness is deliberately tolerant — it should only restart the
+          # broker on SUSTAINED failure (a real DB loss, the #876 self-heal
+          # case: ~10 x 20s = 200s), never on a transient load spike, or it
+          # death-spirals (kill -> restart -> clients ECONNREFUSED -> retry
+          # storm). Readiness is more responsive so a struggling broker is
+          # pulled from the Service without being killed.
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 15
+            periodSeconds: 20
+            timeoutSeconds: 10
+            failureThreshold: 10
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 10
+            failureThreshold: 6
+          resources:
+            limits:
+              memory: 1Gi
+            requests:
+              cpu: 100m
+              memory: 256Mi
+          volumeMounts:
+            - name: kube-api-access
+              mountPath: /var/run/secrets/kubernetes.io/serviceaccount
+              readOnly: true
+      volumes:
+        - name: kube-api-access
+          projected:
+            defaultMode: 0444
+            sources:
+              - serviceAccountToken:
+                  path: token
+                  expirationSeconds: 3607
+              - configMap:
+                  name: kube-root-ca.crt
+                  items:
+                    - key: ca.crt
+                      path: ca.crt
+              - downwardAPI:
+                  items:
+                    - path: namespace
+                      fieldRef:
+                        fieldPath: metadata.namespace
+      nodeSelector:
+        kubernetes.io/os: linux
+---
+# Source: kguardian/templates/database/deployment.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kguardian-db
+spec:
+  replicas: 1
+  # Recreate (not RollingUpdate) because the database owns a singleton
+  # ReadWriteOnce PVC. A rolling update would try to schedule the new
+  # pod while the old pod still holds the volume; the new pod would
+  # block in ContainerCreating waiting for an attach that can't happen
+  # under RWO, helm --wait would time out, the upgrade would fail.
+  # Recreate kills the old pod first, frees the PVC, then starts the
+  # new one. There's a brief downtime window but no upgrade deadlock.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: kguardian-db
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/instance: kguardian
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: kguardian-db
+    spec:
+      serviceAccountName: database
+      automountServiceAccountToken: false
+      securityContext:
+        fsGroup: 999
+        fsGroupChangePolicy: OnRootMismatch
+        runAsGroup: 999
+        runAsUser: 999
+        seccompProfile:
+          type: RuntimeDefault
+        supplementalGroups:
+        - 999
+      initContainers:
+        # Cross-major datadir guard. The chart's mountPath is
+        # /var/lib/postgresql so any PG-major-specific subdirectory
+        # (15/, 16/, 17/, 18/...) lives directly under the PVC root.
+        # If the PVC has data for a DIFFERENT major than the running
+        # image and the current major's PGDATA is empty, the postgres
+        # entrypoint would happily initdb a fresh database — silently
+        # leaving operators on an empty cluster while the prior data
+        # sits unused on the volume. Refuse to boot in that case.
+        #
+        # Disable via database.persistence.safeBoot=false when
+        # intentionally rolling forward after an offline pg_upgrade.
+        - name: assert-safe-boot
+          image: "postgres:18-alpine"
+          imagePullPolicy: IfNotPresent
+          # Hardened context — the init container only reads filesystem
+          # metadata (PG_VERSION existence checks); no need for the full
+          # postgres container's writable rootfs / UID 999.
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65534
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+            seccompProfile:
+              type: RuntimeDefault
+          # Resource ceiling kept tight: this container is a sub-second
+          # filesystem inspection, then it exits.
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
+          command:
+            - /bin/sh
+            - -c
+            - |
+              set -eu
+              vol="/var/lib/postgresql"
+              # PG_MAJOR is set in every official postgres image; fail loudly
+              # if it isn't (image swapped to one that doesn't expose it).
+              if [ -z "${PG_MAJOR:-}" ]; then
+                echo "FATAL: PG_MAJOR not set in postgres image; cannot determine target datadir" >&2
+                exit 1
+              fi
+              current="${vol}/${PG_MAJOR}/docker"
+              if [ -f "${current}/PG_VERSION" ]; then
+                echo "datadir present at ${current} (PG_VERSION exists); ok"
+                exit 0
+              fi
+              # Current major has no datadir. Look for OTHER PG datadirs on
+              # the volume — the cross-major case the postgres entrypoint
+              # silently overwrites.
+              other=""
+              for d in "${vol}"/*/; do
+                [ -d "${d}" ] || continue
+                base="$(basename "${d}")"
+                # PG_MAJOR may match a literal subdir; skip it.
+                [ "${base}" = "${PG_MAJOR}" ] && continue
+                if [ -f "${d}/docker/PG_VERSION" ] || [ -f "${d}/data/PG_VERSION" ]; then
+                  other="${d}"
+                  break
+                fi
+              done
+              if [ -n "${other}" ]; then
+                echo "FATAL: PVC contains an existing PostgreSQL datadir at ${other} but"  >&2
+                echo "the current major (${PG_MAJOR}) has no datadir at ${current}."        >&2
+                echo "Booting now would silently initdb over an empty location and"        >&2
+                echo "leave the prior data unused. Refusing."                                >&2
+                echo                                                                          >&2
+                echo "If this is an intentional cross-major roll-forward, run pg_upgrade"   >&2
+                echo "offline OR set database.persistence.safeBoot=false to bypass."        >&2
+                exit 1
+              fi
+              echo "no prior PG datadir on ${vol}; fresh install — ok"
+          volumeMounts:
+            - mountPath: /var/lib/postgresql
+              name: db-data
+      containers:
+        - name: postgresdb
+          image: "postgres:18-alpine"
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 5432
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+              - ALL
+            privileged: false
+            readOnlyRootFilesystem: false
+            runAsNonRoot: true
+            runAsUser: 999
+          env:
+            - name: POSTGRES_USER
+              value: "rust"
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: kguardian-db-credentials
+                  key: password
+            - name: POSTGRES_DB
+              value: "kube"
+          livenessProbe:
+            exec:
+              command:
+                - pg_isready
+                - -U
+                - "rust"
+                - -d
+                - "kube"
+            initialDelaySeconds: 30
+            periodSeconds: 15
+            timeoutSeconds: 5
+            failureThreshold: 3
+          readinessProbe:
+            exec:
+              command:
+                - pg_isready
+                - -U
+                - "rust"
+                - -d
+                - "kube"
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          resources:
+            limits:
+              memory: 512Mi
+            requests:
+              cpu: 100m
+              memory: 256Mi
+          volumeMounts:
+            # postgres:18+ images use major-version-specific subdirectories
+            # under /var/lib/postgresql (e.g. /var/lib/postgresql/18/docker/),
+            # so the PVC must mount the parent directory. See
+            # https://github.com/docker-library/postgres/pull/1259
+            - mountPath: /var/lib/postgresql
+              name: db-data
+      volumes:
+        - name: db-data
+          persistentVolumeClaim:
+            claimName: kguardian-db-data
+      nodeSelector:
+        kubernetes.io/os: linux
+---
+# Source: kguardian/templates/evaluator/deployment.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kguardian-evaluator
+  labels:
+    app.kubernetes.io/instance: kguardian
+    app.kubernetes.io/managed-by: Helm
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: kguardian-evaluator
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/instance: kguardian
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: kguardian-evaluator
+    spec:
+      automountServiceAccountToken: true
+      serviceAccountName: evaluator
+      securityContext:
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        runAsGroup: 1000
+        runAsUser: 1000
+        seccompProfile:
+          type: RuntimeDefault
+        supplementalGroups:
+        - 1000
+      containers:
+        - name: evaluator
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+              - ALL
+            privileged: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            runAsUser: 1000
+          image: "ghcr.io/kguardian-dev/kguardian/evaluator:v0.5.2"
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8082
+              protocol: TCP
+          env:
+            - name: LISTEN_ADDR
+              value: ":8082"
+            - name: LOG_LEVEL
+              value: "info"
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 15
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          resources:
+            limits:
+              memory: 256Mi
+            requests:
+              cpu: 50m
+              memory: 64Mi
+      nodeSelector:
+        kubernetes.io/os: linux
+---
+# Source: kguardian/templates/frontend/deployment.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kguardian-frontend
+  labels:
+    app.kubernetes.io/instance: kguardian
+    app.kubernetes.io/managed-by: Helm
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: kguardian-frontend
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/instance: kguardian
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: kguardian-frontend
+    spec:
+      automountServiceAccountToken: false
+      serviceAccountName: frontend
+      securityContext:
+        fsGroup: 1337
+        fsGroupChangePolicy: OnRootMismatch
+        runAsGroup: 1337
+        runAsUser: 1337
+        seccompProfile:
+          type: RuntimeDefault
+        supplementalGroups:
+        - 1337
+      containers:
+        - name: frontend
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+              - ALL
+            privileged: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            runAsUser: 1337
+          image: "ghcr.io/kguardian-dev/kguardian/frontend:v1.21.1"
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 5173
+              protocol: TCP
+          env:
+            - name: VITE_API_URL
+              value: "http://kguardian-broker.kguardian.svc.cluster.local:9090"
+            # Read token for the /api proxy. The frontend server adds the
+            # header to each proxied request; the browser never sees it.
+            # In shared mode the only token also grants ingest, so the
+            # frontend gets it only when explicitly allowed.
+            
+          livenessProbe:
+            httpGet:
+              path: /
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          resources:
+            limits:
+              memory: 256Mi
+            requests:
+              cpu: 50m
+              memory: 128Mi
+          # The root filesystem is read-only (frontend.securityContext). The
+          # server writes nothing; /tmp is there for Node, and .vite-temp for
+          # frontend images up to 1.20.6, which bundle their config there at
+          # every start.
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            - name: vite-temp
+              mountPath: /app/node_modules/.vite-temp
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 16Mi
+        - name: vite-temp
+          emptyDir:
+            sizeLimit: 16Mi
+      nodeSelector:
+        kubernetes.io/os: linux

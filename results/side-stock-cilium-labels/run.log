@@ -1,0 +1,25 @@
+16:09:24 [round 1] learn: removing app, resetting learners
+16:10:49   healthy; observing normal traffic for 300s
+16:15:50   inspektor-gadget-normal: 10 policies
+16:15:53   kguardian-normal: 13 policies
+16:15:53   exercising payment-dr
+16:16:52   exercising redis-failover
+16:18:49   exercising postgres-failover
+16:19:51   exercising nightly-backup
+16:20:38   inspektor-gadget-faults: 10 policies
+16:20:42   kguardian-faults: 13 policies
+16:20:42 [round 1] eval no-policy
+16:21:31     normal             survived failed 0/184 tail 0/60 drops []
+16:22:21     pod-crash          survived failed 2/179 tail 0/59 drops []
+16:23:11     rollout            survived failed 1/179 tail 0/56 drops []
+16:24:08     payment-dr         survived failed 0/179 tail 0/56 drops []
+16:25:06     redis-failover     survived failed 103/179 tail 0/56 drops []
+16:26:14     postgres-failover  survived failed 12/179 tail 0/56 drops []
+16:27:29     nightly-backup     survived failed 0/183 tail 0/60 drops []
+16:27:29 [round 1] eval inspektor-gadget-faults-raw
+16:28:43     normal             BROKE    failed 179/179 tail 59/59 drops ['shop/orders -> shop/redis-0:6379 (egress)', 'shop/redis-sentinel -> shop/redis-1:6379 (egress)', 'shop/redis-sentinel -> shop/redis-0:6379 (egress)']
+16:30:04     pod-crash          BROKE    failed 179/179 tail 56/56 drops ['shop/orders -> shop/redis-0:6379 (egress)', 'shop/frontend -> reserved:world:8080 (egress)', 'shop/redis-sentinel -> shop/redis-0:6379 (egress)']
+16:31:23     rollout            BROKE    failed 179/179 tail 56/56 drops ['shop/orders -> shop/redis-0:6379 (egress)', 'shop/redis-sentinel -> shop/redis-1:6379 (egress)', 'shop/redis-sentinel -> shop/redis-0:6379 (egress)']
+16:32:48     payment-dr         BROKE    failed 182/182 tail 59/59 drops ['shop/orders -> shop/redis-0:6379 (egress)', 'shop/orders -> reserved:world:8080 (egress)', 'shop/redis-sentinel -> shop/redis-0:6379 (egress)']
+16:34:12     redis-failover     BROKE    failed 179/179 tail 56/56 drops ['shop/orders -> shop/redis-0:6379 (egress)', 'shop/redis-sentinel -> shop/redis-0:6379 (egress)', 'shop/redis-sentinel -> shop/redis-1:6379 (egress)']
+16:35:39     postgres-failover  BROKE    failed 176/176 tail 56/56 drops ['shop/orders -> shop/redis-0:6379 (egress)', 'shop/redis-sentinel -> shop/redis-1:6379 (egress)', 'shop/redis-sentinel -> shop/redis-0:6379 (egress)']

@@ -1,0 +1,224 @@
+# The system under test. Each marked block is an ordinary resilience feature
+# whose traffic does not appear while everything is healthy.
+apiVersion: v1
+kind: Namespace
+metadata: {name: shop}
+---
+apiVersion: v1
+kind: Namespace
+metadata: {name: shop-dr}
+---
+# ---------- stateless tier ----------
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: frontend, namespace: shop}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: frontend}}
+  template:
+    metadata: {labels: {app: frontend}}
+    spec:
+      terminationGracePeriodSeconds: 2
+      containers:
+      - {name: app, image: "shop:gap", imagePullPolicy: Never, args: [frontend], ports: [{containerPort: 8080}],
+         readinessProbe: {httpGet: {path: /healthz, port: 8080}, periodSeconds: 2}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: frontend, namespace: shop}
+spec: {selector: {app: frontend}, ports: [{port: 8080, targetPort: 8080}]}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: orders, namespace: shop}
+spec:
+  replicas: 2
+  selector: {matchLabels: {app: orders}}
+  template:
+    metadata: {labels: {app: orders}}
+    spec:
+      terminationGracePeriodSeconds: 2
+      containers:
+      - name: app
+        image: shop:gap
+        imagePullPolicy: Never
+        args: [orders]
+        ports: [{containerPort: 8080}]
+        readinessProbe: {httpGet: {path: /healthz, port: 8080}, periodSeconds: 2}
+        env:
+        - {name: SENTINELS, value: "redis-sentinel:26379"}
+        - {name: PAYMENTS_URL, value: "http://payments:8080/charge"}
+        - {name: PAYMENTS_DR_URL, value: "http://payments-dr.shop-dr:8080/charge"}
+        - {name: DATABASE_URL, valueFrom: {secretKeyRef: {name: orders-db-app, key: uri}}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: orders, namespace: shop}
+spec: {selector: {app: orders}, ports: [{port: 8080, targetPort: 8080}]}
+---
+# ---------- HIDDEN PATH 1: payment provider with a DR site ----------
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: payments, namespace: shop}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: payments}}
+  template:
+    metadata: {labels: {app: payments}}
+    spec:
+      terminationGracePeriodSeconds: 2
+      containers:
+      - {name: app, image: "shop:gap", imagePullPolicy: Never, args: [payments], ports: [{containerPort: 8080}],
+         readinessProbe: {httpGet: {path: /healthz, port: 8080}, periodSeconds: 2}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: payments, namespace: shop}
+spec: {selector: {app: payments}, ports: [{port: 8080, targetPort: 8080}]}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: payments-dr, namespace: shop-dr}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: payments-dr}}
+  template:
+    metadata: {labels: {app: payments-dr}}
+    spec:
+      terminationGracePeriodSeconds: 2
+      containers:
+      - {name: app, image: "shop:gap", imagePullPolicy: Never, args: [payments], ports: [{containerPort: 8080}],
+         readinessProbe: {httpGet: {path: /healthz, port: 8080}, periodSeconds: 2}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: payments-dr, namespace: shop-dr}
+spec: {selector: {app: payments-dr}, ports: [{port: 8080, targetPort: 8080}]}
+---
+# ---------- HIDDEN PATH 2: Redis primary/replica managed by Sentinel ----------
+apiVersion: v1
+kind: Service
+metadata: {name: redis, namespace: shop}
+spec: {clusterIP: None, publishNotReadyAddresses: true, selector: {app: redis}, ports: [{port: 6379}]}
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: {name: redis, namespace: shop}
+spec:
+  serviceName: redis
+  replicas: 2
+  podManagementPolicy: Parallel
+  selector: {matchLabels: {app: redis}}
+  template:
+    metadata: {labels: {app: redis}}
+    spec:
+      terminationGracePeriodSeconds: 2
+      containers:
+      - name: redis
+        image: redis:7.4.1-bookworm
+        ports: [{containerPort: 6379}]
+        command: [bash, -c]
+        args:
+        - |
+          me=$(hostname).redis.shop.svc.cluster.local
+          # On (re)start, ask Sentinel who the primary is; first boot: redis-0.
+          primary=$(timeout 3 redis-cli -h redis-sentinel -p 26379 --raw sentinel get-master-addr-by-name cart 2>/dev/null | head -1)
+          case "$primary" in *redis*) ;; *) primary=redis-0.redis.shop.svc.cluster.local ;; esac
+          role=""; [ "$primary" = "$me" ] || role="--replicaof $primary 6379"
+          exec redis-server --save "" --appendonly no --protected-mode no --enable-debug-command local \
+               --replica-announce-ip "$me" $role
+---
+apiVersion: v1
+kind: Service
+metadata: {name: redis-sentinel, namespace: shop}
+spec: {selector: {app: redis-sentinel}, ports: [{port: 26379}]}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: redis-sentinel, namespace: shop}
+spec:
+  replicas: 3
+  selector: {matchLabels: {app: redis-sentinel}}
+  template:
+    metadata: {labels: {app: redis-sentinel}}
+    spec:
+      terminationGracePeriodSeconds: 2
+      containers:
+      - name: sentinel
+        image: redis:7.4.1-bookworm
+        ports: [{containerPort: 26379}]
+        command: [bash, -c]
+        args:
+        - |
+          p=redis-0.redis.shop.svc.cluster.local
+          until redis-cli -h $p ping >/dev/null 2>&1; do sleep 1; done
+          printf '%s\n' "port 26379" "protected-mode no" "sentinel resolve-hostnames yes" "sentinel announce-hostnames yes" \
+            "sentinel monitor cart $p 6379 2" "sentinel down-after-milliseconds cart 3000" \
+            "sentinel failover-timeout cart 10000" > /tmp/sentinel.conf
+          exec redis-sentinel /tmp/sentinel.conf
+---
+# ---------- HIDDEN PATH 3: PostgreSQL primary/standby (CloudNativePG) ----------
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata: {name: orders-db, namespace: shop}
+spec:
+  instances: 2
+  imageName: ghcr.io/cloudnative-pg/postgresql:17.5-minimal-bookworm
+  storage: {size: 1Gi}
+  resources: {requests: {memory: 128Mi, cpu: 50m}, limits: {memory: 512Mi}}
+---
+# ---------- HIDDEN PATH 4: nightly backup ----------
+apiVersion: v1
+kind: Secret
+metadata: {name: backup-store, namespace: shop}
+stringData: {user: testbed, password: testbed-only-not-secret}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: backup-store, namespace: shop}
+spec:
+  selector: {matchLabels: {app: backup-store}}
+  template:
+    metadata: {labels: {app: backup-store}}
+    spec:
+      terminationGracePeriodSeconds: 2
+      containers:
+      - name: s3   # S3-compatible store (MinIO no longer publishes public images)
+        image: versity/versitygw:v1.12.0
+        args: [--port, ":9000", posix, /data]
+        volumeMounts: [{name: data, mountPath: /data}]
+        ports: [{containerPort: 9000}]
+        readinessProbe: {tcpSocket: {port: 9000}, periodSeconds: 2}
+        env:
+        - {name: ROOT_ACCESS_KEY, valueFrom: {secretKeyRef: {name: backup-store, key: user}}}
+        - {name: ROOT_SECRET_KEY, valueFrom: {secretKeyRef: {name: backup-store, key: password}}}
+      volumes: [{name: data, emptyDir: {}}]
+---
+apiVersion: v1
+kind: Service
+metadata: {name: backup-store, namespace: shop}
+spec: {selector: {app: backup-store}, ports: [{port: 9000, targetPort: 9000}]}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata: {name: orders-backup, namespace: shop}
+spec:
+  schedule: "0 3 * * *"
+  timeZone: Asia/Bangkok
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      template:
+        metadata: {labels: {app: orders-backup}}
+        spec:
+          restartPolicy: Never
+          containers:
+          - name: backup
+            image: shop:gap
+            imagePullPolicy: Never
+            args: [backup]
+            env:
+            - {name: DATABASE_URL, valueFrom: {secretKeyRef: {name: orders-db-app, key: uri}}}
+            - {name: S3_ENDPOINT, value: "backup-store:9000"}
+            - {name: S3_ACCESS_KEY, valueFrom: {secretKeyRef: {name: backup-store, key: user}}}
+            - {name: S3_SECRET_KEY, valueFrom: {secretKeyRef: {name: backup-store, key: password}}}

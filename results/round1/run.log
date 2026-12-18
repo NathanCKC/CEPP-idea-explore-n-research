@@ -1,0 +1,110 @@
+16:42:45 [round 1] learn: removing app, resetting learners
+16:44:37   healthy; observing normal traffic for 300s
+16:49:39   inspektor-gadget-normal: 10 policies
+16:49:42   kguardian-normal: 13 policies
+16:49:42   exercising payment-dr
+16:50:40   exercising redis-failover
+16:52:39   exercising postgres-failover
+16:53:46   exercising nightly-backup
+16:54:34   inspektor-gadget-faults: 10 policies
+16:54:37   kguardian-faults: 13 policies
+16:54:37 [round 1] eval no-policy
+16:55:28     normal             survived failed 0/179 tail 0/56 open 13 drops []
+16:56:18     pod-crash          survived failed 1/180 tail 0/58 open 13 drops []
+16:57:08     rollout            survived failed 3/178 tail 0/56 open 13 drops []
+16:58:09     payment-dr         survived failed 0/178 tail 0/56 open 13 drops []
+16:59:09     redis-failover     survived failed 107/178 tail 0/56 open 13 drops []
+17:00:19     postgres-failover  survived failed 13/179 tail 0/56 open 13 drops []
+17:01:38     nightly-backup     survived failed 0/180 tail 0/58 open 13 drops []
+17:01:38 [round 1] eval inspektor-gadget-faults-raw
+17:02:52     normal             survived failed 0/179 tail 0/56 open 0 drops []
+17:04:07     pod-crash          survived failed 1/178 tail 0/56 open 0 drops []
+17:05:21     rollout            survived failed 3/180 tail 0/58 open 0 drops []
+17:06:49     payment-dr         survived failed 0/178 tail 0/56 open 0 drops ['shop/orders -> reserved:world:8080 (egress)']
+17:08:13     redis-failover     survived failed 22/180 tail 0/58 open 0 drops []
+17:10:27     postgres-failover  survived failed 88/181 tail 0/59 open 0 drops ['shop/orders-db-2 -> shop/orders-db-1:5432 (egress)', 'shop/orders-db-2 -> reserved:world:5432 (egress)', 'shop/orders-db-1 -> shop/orders-db-2:5432 (ingress)']
+17:12:12     nightly-backup     BROKE    failed 0/178 tail 0/56 open 0 drops ['shop/orders-backup -> shop/orders-db-1:5432 (ingress)']
+17:12:12 [round 1] eval inspektor-gadget-faults-stable
+17:13:27     normal             survived failed 0/180 tail 0/57 open 0 drops []
+17:14:42     pod-crash          survived failed 0/180 tail 0/56 open 0 drops []
+17:15:56     rollout            survived failed 0/180 tail 0/58 open 0 drops []
+17:17:15     payment-dr         survived failed 0/178 tail 0/56 open 0 drops ['shop/orders -> reserved:world:8080 (egress)']
+17:18:38     redis-failover     BROKE    failed 124/180 tail 8/58 open 0 drops []
+17:20:12     postgres-failover  survived failed 79/180 tail 0/58 open 0 drops []
+17:21:53     nightly-backup     survived failed 0/178 tail 0/56 open 0 drops []
+17:21:53 [round 1] eval inspektor-gadget-normal-raw
+17:23:07     normal             survived failed 0/178 tail 0/56 open 0 drops []
+17:24:22     pod-crash          survived failed 0/180 tail 0/58 open 0 drops []
+17:25:37     rollout            survived failed 1/178 tail 0/56 open 0 drops []
+17:27:03     payment-dr         BROKE    failed 178/179 tail 58/58 open 0 drops ['shop/orders -> shop-dr/payments-dr:8080 (egress)', 'shop/orders -> reserved:world:8080 (egress)']
+17:28:28     redis-failover     BROKE    failed 172/178 tail 56/56 open 0 drops ['shop/orders -> shop-dr/payments-dr:8080 (egress)', 'shop/orders -> shop/redis-1:6379 (egress)']
+17:30:49     postgres-failover  BROKE    failed 177/180 tail 58/58 open 0 drops ['shop/orders -> shop/orders-db-1:5432 (egress)', 'shop/orders-db-2 -> shop/orders-db-1:5432 (egress)', 'shop/orders-db-2 -> reserved:world:5432 (egress)']
+17:32:51     nightly-backup     BROKE    failed 0/180 tail 0/58 open 0 drops ['shop/orders-backup -> shop/orders-db-1:5432 (ingress)']
+17:32:51 [round 1] eval inspektor-gadget-normal-stable
+17:34:06     normal             survived failed 0/178 tail 0/56 open 0 drops []
+17:35:21     pod-crash          survived failed 1/177 tail 0/56 open 0 drops ['shop/frontend -> reserved:world:8080 (egress)']
+17:36:36     rollout            survived failed 0/179 tail 0/57 open 0 drops []
+17:37:55     payment-dr         BROKE    failed 177/178 tail 56/56 open 0 drops ['shop/orders -> shop-dr/payments-dr:8080 (egress)', 'shop/orders -> reserved:world:8080 (egress)']
+17:39:22     redis-failover     survived failed 110/178 tail 0/58 open 0 drops ['shop/orders -> shop-dr/payments-dr:8080 (egress)']
+17:40:56     postgres-failover  survived failed 81/177 tail 0/57 open 0 drops ['shop/orders-db-2 -> shop/orders-db-1:5432 (egress)', 'shop/orders-db-2 -> reserved:world:5432 (egress)']
+17:42:32     nightly-backup     BROKE    failed 0/177 tail 0/57 open 0 drops ['shop/orders-backup -> shop/orders-db-1:5432 (ingress)']
+17:42:32 [round 1] eval kguardian-faults-raw
+17:43:47     normal             survived failed 0/178 tail 0/56 open 0 drops []
+17:45:02     pod-crash          survived failed 0/179 tail 0/58 open 0 drops []
+17:46:19     rollout            BROKE    failed 150/159 tail 37/37 open 0 drops ['shop/frontend -> shop/orders:8080 (egress)', 'shop/orders -> shop/orders-db-1:5432 (ingress)']
+17:47:38     payment-dr         survived failed 0/180 tail 0/58 open 0 drops ['shop/orders -> reserved:world:8080 (egress)', 'shop/frontend -> reserved:world:8080 (egress)']
+17:49:01     redis-failover     survived failed 82/178 tail 0/56 open 0 drops []
+17:51:26     postgres-failover  BROKE    failed 140/179 tail 58/58 open 0 drops ['shop/orders -> shop/orders-db-1:5432 (egress)', 'shop/orders-db-2 -> shop/orders-db-1:5432 (egress)', 'shop/orders-db-2 -> reserved:world:5432 (egress)']
+17:52:55     nightly-backup     BROKE    failed 0/180 tail 0/58 open 0 drops ['shop/orders-backup -> shop/orders-db-1:5432 (ingress)']
+17:52:55 [round 1] eval kguardian-faults-stable
+17:54:11     normal             survived failed 0/178 tail 0/58 open 0 drops []
+17:55:26     pod-crash          survived failed 0/177 tail 0/56 open 0 drops []
+17:56:42     rollout            survived failed 2/179 tail 0/57 open 0 drops []
+17:58:09     payment-dr         survived failed 0/178 tail 0/56 open 0 drops ['shop/orders -> reserved:world:8080 (egress)']
+17:59:34     redis-failover     survived failed 99/177 tail 0/56 open 0 drops []
+18:01:05     postgres-failover  survived failed 81/178 tail 0/58 open 0 drops []
+18:02:39     nightly-backup     survived failed 0/180 tail 0/58 open 0 drops []
+18:02:39 [round 1] eval kguardian-normal-raw
+18:03:54     normal             survived failed 0/178 tail 0/56 open 0 drops []
+18:05:09     pod-crash          survived failed 1/179 tail 0/57 open 0 drops ['shop/frontend -> reserved:world:8080 (egress)']
+18:06:26     rollout            BROKE    failed 148/158 tail 37/37 open 0 drops ['shop/frontend -> shop/orders:8080 (egress)', 'shop/orders -> shop/orders-db-1:5432 (ingress)']
+18:07:52     payment-dr         BROKE    failed 175/176 tail 56/56 open 0 drops ['shop/frontend -> reserved:world:8080 (egress)', 'shop/orders -> shop-dr/payments-dr:8080 (egress)', 'shop/orders -> reserved:world:8080 (egress)']
+18:09:18     redis-failover     BROKE    failed 170/175 tail 55/55 open 0 drops ['shop/orders -> shop/redis-1:6379 (egress)', 'shop/orders -> shop-dr/payments-dr:8080 (egress)']
+18:10:52     postgres-failover  BROKE    failed 175/176 tail 56/56 open 0 drops ['cnpg-system/cnpg-controller-manager -> shop/orders-db-2:8000 (ingress)']
+18:13:04     nightly-backup     BROKE    failed 0/176 tail 0/56 open 1 drops ['shop/orders-backup -> shop/orders-db-1:5432 (ingress)']
+18:13:04 [round 1] eval kguardian-normal-stable
+18:14:19     normal             survived failed 0/176 tail 0/56 open 0 drops []
+18:15:34     pod-crash          survived failed 0/176 tail 0/56 open 0 drops []
+18:16:50     rollout            survived failed 0/176 tail 0/56 open 0 drops []
+18:18:16     payment-dr         BROKE    failed 175/176 tail 56/56 open 0 drops ['shop/orders -> shop-dr/payments-dr:8080 (egress)', 'shop/orders -> reserved:world:8080 (egress)']
+18:19:41     redis-failover     survived failed 15/176 tail 0/56 open 0 drops ['shop/orders -> shop-dr/payments-dr:8080 (egress)']
+18:21:15     postgres-failover  BROKE    failed 174/176 tail 56/56 open 0 drops ['shop/orders-db-2 -> shop/orders-db-1:5432 (egress)', 'shop/orders -> shop/orders-db-1:5432 (egress)', 'cnpg-system/cnpg-controller-manager -> shop/orders-db-2:8000 (ingress)']
+18:23:35     nightly-backup     BROKE    failed 0/176 tail 0/56 open 0 drops ['shop/orders-backup -> shop/orders-db-1:5432 (ingress)']
+18:23:41 [round 2] learn: removing app, resetting learners
+18:26:58   remeasured inspektor-gadget-faults-raw redis-failover: survived last error at 5.1s drops []
+18:29:17   remeasured inspektor-gadget-faults-raw postgres-failover: BROKE last error at 88.8s drops ['shop/orders-db-2 -> shop/orders-db-1:5432 (egress)', 'shop/orders -> shop/orders-db-1:5432 (egress)', 'shop/orders-db-2 -> reserved:world:5432 (egress)']
+18:31:49   remeasured inspektor-gadget-faults-stable redis-failover: survived last error at 5.0s drops []
+18:34:08   remeasured inspektor-gadget-faults-stable postgres-failover: survived last error at 18.4s drops ['shop/orders-db-2 -> shop/orders-db-1:5432 (egress)', 'shop/orders-db-2 -> reserved:world:5432 (egress)']
+18:36:29   remeasured inspektor-gadget-normal-raw redis-failover: BROKE last error at 88.9s drops ['shop/orders -> shop/redis-1:6379 (egress)']
+18:38:46   remeasured inspektor-gadget-normal-raw postgres-failover: BROKE last error at 88.9s drops ['shop/orders-db-2 -> shop/orders-db-1:5432 (egress)', 'shop/orders-db-2 -> reserved:world:5432 (egress)', 'shop/orders -> shop/orders-db-2:5432 (egress)']
+18:41:38   remeasured inspektor-gadget-normal-stable redis-failover: survived last error at 5.2s drops []
+18:43:57   remeasured inspektor-gadget-normal-stable postgres-failover: survived last error at 20.1s drops []
+18:47:07   remeasured kguardian-faults-raw redis-failover: survived last error at 5.5s drops []
+18:49:27   remeasured kguardian-faults-raw postgres-failover: BROKE last error at 88.8s drops ['shop/orders-db-2 -> shop/orders-db-1:5432 (egress)', 'shop/orders-db-2 -> reserved:world:5432 (egress)', 'shop/orders-db-1 -> shop/orders-db-2:5432 (ingress)']
+18:52:58   remeasured kguardian-faults-stable redis-failover: survived last error at 5.1s drops []
+18:55:18   remeasured kguardian-faults-stable postgres-failover: survived last error at 20.6s drops ['shop/orders -> shop/orders-db-1:5432 (egress)', 'shop/orders-db-2 -> shop/orders-db-1:5432 (egress)', 'shop/orders-db-2 -> reserved:world:5432 (egress)']
+19:00:18   remeasured kguardian-normal-raw redis-failover: BROKE last error at 88.9s drops ['shop/orders -> shop/redis-1:6379 (egress)']
+19:02:38   remeasured kguardian-normal-raw postgres-failover: BROKE last error at 88.9s drops ['shop/orders-db-2 -> shop/orders-db-1:5432 (egress)', 'shop/orders -> shop/orders-db-1:5432 (egress)', 'shop/orders-db-2 -> reserved:world:5432 (egress)']
+Traceback (most recent call last):
+  File "C:\Users\Nathanol\Documents\github.com\NathanCKC\CEPP_testing\gaptest.py", line 471, in <module>
+    remeasure(int(arg))
+  File "C:\Users\Nathanol\Documents\github.com\NathanCKC\CEPP_testing\gaptest.py", line 391, in remeasure
+    rows[i] = r = measure(old["scenario"], pol)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Nathanol\Documents\github.com\NathanCKC\CEPP_testing\gaptest.py", line 349, in measure
+    restore()
+  File "C:\Users\Nathanol\Documents\github.com\NathanCKC\CEPP_testing\gaptest.py", line 213, in restore
+    wait("orders-db-1 primary", pg_home, 300, 4)
+  File "C:\Users\Nathanol\Documents\github.com\NathanCKC\CEPP_testing\gaptest.py", line 59, in wait
+    raise RuntimeError(f"timed out waiting for {what}")
+RuntimeError: timed out waiting for orders-db-1 primary

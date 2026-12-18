@@ -1,0 +1,14 @@
+kguardian-normal-raw.yaml applied, Cilium 1.19.1 DEFAULT identity labels
+backup-store-57b688c796-jm89r        policy enforced: none
+frontend-69b8cf8bc7-59w69            policy enforced: none
+orders-778858d7d-ds5rx               policy enforced: none
+orders-778858d7d-srfhf               policy enforced: none
+orders-db-1                          policy enforced: ingress
+orders-db-2                          policy enforced: both
+payments-7648f86645-67cwv            policy enforced: none
+payments-dr-7fc8dbcc8d-prp9b         policy enforced: none
+redis-0                              policy enforced: none
+redis-1                              policy enforced: none
+redis-sentinel-7d59b4d78f-4hh8k      policy enforced: none
+redis-sentinel-7d59b4d78f-b26mb      policy enforced: none
+redis-sentinel-7d59b4d78f-p8h46      policy enforced: none

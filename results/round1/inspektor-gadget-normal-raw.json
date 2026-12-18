@@ -1,0 +1,183 @@
+[
+ {
+  "scenario": "normal",
+  "intruder_blocked": true,
+  "unprotected_pods": [],
+  "requests": 178,
+  "failed": 0,
+  "tail_requests": 56,
+  "tail_failed": 0,
+  "drops": {},
+  "payment_used": {
+   "primary": 56
+  },
+  "first_errors": [],
+  "recovered": true
+ },
+ {
+  "scenario": "pod-crash",
+  "intruder_blocked": true,
+  "unprotected_pods": [],
+  "requests": 180,
+  "failed": 0,
+  "tail_requests": 58,
+  "tail_failed": 0,
+  "drops": {},
+  "payment_used": {
+   "primary": 58
+  },
+  "first_errors": [],
+  "recovered": true
+ },
+ {
+  "scenario": "rollout",
+  "intruder_blocked": true,
+  "unprotected_pods": [],
+  "requests": 178,
+  "failed": 1,
+  "tail_requests": 56,
+  "tail_failed": 0,
+  "drops": {},
+  "payment_used": {
+   "primary": 56
+  },
+  "first_errors": [],
+  "recovered": true
+ },
+ {
+  "scenario": "payment-dr",
+  "intruder_blocked": true,
+  "unprotected_pods": [],
+  "requests": 179,
+  "failed": 178,
+  "tail_requests": 58,
+  "tail_failed": 58,
+  "drops": {
+   "shop/orders -> shop-dr/payments-dr:8080 (egress)": 3054,
+   "shop/orders -> reserved:world:8080 (egress)": 18
+  },
+  "payment_used": {
+   "FAIL: p": 58
+  },
+  "first_errors": [
+   "{\"status\": 503, \"payment\": \"FAIL: primary: Post \\\"http://payments:8080/charge\\\": dial tcp 10.102.131.131:8080: connect: operation not permitted; dr: Post \\\"http://payments-dr.shop-dr:8080/charge\\\": context deadline exceeded (Client.Timeout exceeded while awaiting headers)\"}"
+  ],
+  "recovered": false
+ },
+ {
+  "scenario": "redis-failover",
+  "healthy_before": true,
+  "intruder_blocked": true,
+  "unprotected_pods": [],
+  "requests": 358,
+  "failed": 352,
+  "tail_requests": 56,
+  "tail_failed": 56,
+  "drops": {
+   "shop/orders -> shop/redis-1:6379 (egress)": 1888
+  },
+  "payment_used": {
+   "primary": 56
+  },
+  "first_errors": [
+   "{\"status\": 503, \"cart\": \"FAIL: dial tcp 10.244.0.201:6379: i/o timeout\", \"payment\": \"primary\"}"
+  ],
+  "window_s": 90,
+  "last_error_at_s": 88.9,
+  "recovered": false,
+  "failover_happened": true,
+  "superseded_45s_measurement": {
+   "scenario": "redis-failover",
+   "intruder_blocked": true,
+   "unprotected_pods": [],
+   "requests": 178,
+   "failed": 172,
+   "tail_requests": 56,
+   "tail_failed": 56,
+   "drops": {
+    "shop/orders -> shop-dr/payments-dr:8080 (egress)": 32,
+    "shop/orders -> shop/redis-1:6379 (egress)": 1162
+   },
+   "payment_used": {
+    "primary": 56
+   },
+   "first_errors": [
+    "{\"status\": 503, \"cart\": \"FAIL: context deadline exceeded\", \"payment\": \"primary\"}"
+   ],
+   "recovered": false,
+   "failover_happened": true
+  }
+ },
+ {
+  "scenario": "postgres-failover",
+  "healthy_before": true,
+  "intruder_blocked": true,
+  "unprotected_pods": [],
+  "requests": 356,
+  "failed": 354,
+  "tail_requests": 56,
+  "tail_failed": 56,
+  "drops": {
+   "shop/orders-db-2 -> shop/orders-db-1:5432 (egress)": 4,
+   "shop/orders-db-2 -> reserved:world:5432 (egress)": 16,
+   "shop/orders -> shop/orders-db-2:5432 (egress)": 574,
+   "shop/orders-db-1 -> kube-system/coredns:53 (egress)": 52
+  },
+  "payment_used": {
+   "primary": 56
+  },
+  "first_errors": [
+   "{\"status\": 503, \"db\": \"FAIL: failed to connect to `user=app database=app`:\\n\\t10.104.150.218:5432 (orders-db-rw.shop): dial error: timeout: context deadline exceeded\\n\\t10.104.150.218:5432 (orders-db-rw.shop): dial error: timeout: context deadline exceeded\", \"payment\": \"primary\"}",
+   "{\"status\": 503, \"db\": \"FAIL: failed to connect to `user=app database=app`:\\n\\t10.104.150.218:5432 (orders-db-rw.shop): dial error: timeout: dial tcp 10.104.150.218:5432: i/o timeout\\n\\t10.104.150.218:5432 (orders-db-rw.shop): dial error: timeout: context deadline exceeded\", \"payment\": \"primary\"}",
+   "{\"status\": 503, \"db\": \"FAIL: failed to connect to `user=app database=app`:\\n\\t10.104.150.218:5432 (orders-db-rw.shop): dial error: timeout: dial tcp 10.104.150.218:5432: i/o timeout\\n\\t10.104.150.218:5432 (orders-db-rw.shop): dial error: timeout: dial tcp 10.104.150.218:5432: i/o timeout\", \"payment\": \"primary\"}"
+  ],
+  "window_s": 90,
+  "last_error_at_s": 88.9,
+  "recovered": false,
+  "failover_happened": true,
+  "superseded_45s_measurement": {
+   "scenario": "postgres-failover",
+   "intruder_blocked": true,
+   "unprotected_pods": [],
+   "requests": 180,
+   "failed": 177,
+   "tail_requests": 58,
+   "tail_failed": 58,
+   "drops": {
+    "shop/orders -> shop/orders-db-1:5432 (egress)": 6,
+    "shop/orders-db-2 -> shop/orders-db-1:5432 (egress)": 4,
+    "shop/orders-db-2 -> reserved:world:5432 (egress)": 14,
+    "shop/orders -> shop/orders-db-2:5432 (egress)": 208,
+    "shop/orders-db-1 -> kube-system/coredns:53 (egress)": 20
+   },
+   "payment_used": {
+    "primary": 58
+   },
+   "first_errors": [
+    "{\"status\": 503, \"db\": \"FAIL: failed to connect to `user=app database=app`:\\n\\t10.97.140.120:5432 (orders-db-rw.shop): dial error: timeout: context deadline exceeded\\n\\t10.97.140.120:5432 (orders-db-rw.shop): dial error: timeout: context deadline exceeded\", \"payment\": \"primary\"}",
+    "{\"status\": 503, \"db\": \"FAIL: failed to connect to `user=app database=app`:\\n\\t10.97.140.120:5432 (orders-db-rw.shop): dial error: timeout: dial tcp 10.97.140.120:5432: i/o timeout\\n\\t10.97.140.120:5432 (orders-db-rw.shop): dial error: timeout: dial tcp 10.97.140.120:5432: i/o timeout\", \"payment\": \"primary\"}",
+    "{\"status\": 503, \"db\": \"FAIL: failed to connect to `user=app database=app`:\\n\\t10.97.140.120:5432 (orders-db-rw.shop): dial error: timeout: dial tcp 10.97.140.120:5432: i/o timeout\\n\\t10.97.140.120:5432 (orders-db-rw.shop): dial error: timeout: context deadline exceeded\", \"payment\": \"primary\"}"
+   ],
+   "recovered": false,
+   "failover_happened": true
+  }
+ },
+ {
+  "scenario": "nightly-backup",
+  "intruder_blocked": true,
+  "unprotected_pods": [],
+  "requests": 180,
+  "failed": 0,
+  "tail_requests": 58,
+  "tail_failed": 0,
+  "drops": {
+   "shop/orders-backup -> shop/orders-db-1:5432 (ingress)": 10
+  },
+  "payment_used": {
+   "primary": 58
+  },
+  "first_errors": [],
+  "recovered": false,
+  "job_log": "2026/12/17 10:32:12 BACKUP FAILED (database): failed to connect to `user=app database=app`:\n\t10.97.140.120:5432 (orders-db-rw.shop): dial error: timeout: context deadline exceeded\n\t10.97.140.120:5432 (orders-db-rw.shop): dial error: timeout: context deadline exceeded"
+ }
+]

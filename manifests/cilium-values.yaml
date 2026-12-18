@@ -1,0 +1,24 @@
+# Rendered into vendor/cilium.yaml (chart 1.19.1), see README "Rebuild".
+kubeProxyReplacement: true
+k8sServiceHost: control-plane.minikube.internal
+k8sServicePort: 8443
+ipam: {mode: kubernetes}
+operator: {replicas: 1}
+envoy: {enabled: false}
+l7Proxy: false
+# Let ipBlock rules match node IPs, as plain NetworkPolicy users would expect.
+policyCIDRMatchMode: [nodes]
+hubble:
+  enabled: true
+  eventBufferCapacity: "65535"
+  tls: {enabled: false}
+  relay: {enabled: false}
+  ui: {enabled: false}
+# Stock Cilium drops pod-template-hash, pod-name, pod-index, ... from pod identity,
+# so standard policies selecting on them never match (results/side-stock-cilium-labels).
+# This file keeps every label, which gives plain Kubernetes NetworkPolicy semantics.
+extraConfig: {label-prefix-file: /etc/cilium-labels/prefixes.json}
+extraVolumes:
+- {name: label-prefixes, configMap: {name: cilium-label-prefixes}}
+extraVolumeMounts:
+- {name: label-prefixes, mountPath: /etc/cilium-labels, readOnly: true}

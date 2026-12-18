@@ -1,0 +1,17 @@
+# Simulated users, outside the protected namespaces (no policy applies to them).
+apiVersion: v1
+kind: Namespace
+metadata: {name: clients}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: loadgen, namespace: clients}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: loadgen}}
+  template:
+    metadata: {labels: {app: loadgen}}
+    spec:
+      terminationGracePeriodSeconds: 1
+      containers:
+      - {name: loadgen, image: "shop:gap", imagePullPolicy: Never, args: [loadgen], env: [{name: RPS, value: "4"}]}
